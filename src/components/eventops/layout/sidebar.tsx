@@ -1,220 +1,163 @@
 import type { Dispatch, SetStateAction } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import {
-  ChevronLeft, ChevronRight, ChevronsUpDown, CircleHelp, ShieldCheck, Sparkles, X,
+  ChevronLeft,
+  ChevronRight,
+  ShieldCheck,
+  X,
+  ChevronsUpDown,
+  CircleHelp,
 } from "lucide-react";
-import { toast } from "sonner";
-import { modules } from "../data";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
-  DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-
-type SidebarProps = {
+import { modules } from "../data";
+import { authClient } from "@/lib/auth-client";
+import type { CurrentUserContext } from "@/lib/auth.functions";
+import { toast } from "sonner";
+type Props = {
   module: string;
   admin: boolean;
   collapsed: boolean;
   setCollapsed: Dispatch<SetStateAction<boolean>>;
   mobileOpen: boolean;
   setMobileOpen: Dispatch<SetStateAction<boolean>>;
-  org: string;
-  setOrg: Dispatch<SetStateAction<string>>;
+  user: CurrentUserContext;
 };
-
-export function Sidebar({ module, admin, collapsed, setCollapsed, mobileOpen, setMobileOpen, org, setOrg }: SidebarProps) {
+export function Sidebar({
+  module,
+  admin,
+  collapsed,
+  setCollapsed,
+  mobileOpen,
+  setMobileOpen,
+  user,
+}: Props) {
+  const router = useRouter(),
+    qc = useQueryClient(),
+    active = user.organizations.find((o) => o.id === user.activeOrganizationId);
+  async function change(id: string) {
+    try {
+      const r = await authClient.organization.setActive({ organizationId: id });
+      if (r.error) throw new Error(r.error.message);
+      qc.clear();
+      await router.invalidate();
+      await router.navigate({ to: "/app" });
+      setMobileOpen(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not switch workspace.");
+    }
+  }
   return (
     <>
       {mobileOpen && (
         <button
+          className="fixed inset-0 z-40 bg-black/30 md:hidden"
           aria-label="Close navigation"
-          className="fixed inset-0 z-40 bg-foreground/30 md:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
-
       <aside
-        className={`app-sidebar fixed inset-y-0 left-0 z-50 flex flex-col border-r border-border bg-sidebar transition-[width,transform] duration-200 ${
-          collapsed ? "w-[76px]" : "w-[264px]"
-        } ${
-          mobileOpen
-            ? "translate-x-0"
-            : "-translate-x-full md:translate-x-0"
-        }`}
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-all duration-200 ${collapsed ? "md:w-[76px]" : "md:w-[264px]"} w-[264px] ${mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
       >
-        <div className="flex h-[72px] items-center justify-between border-b border-sidebar-border px-5">
-          <Link
-            to="/"
-            className="flex items-center gap-3 overflow-hidden"
-            aria-label="Utsav home"
-          >
-            <span className="brand-mark grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-primary text-primary-foreground">
-                <span className="text-sm font-semibold">उ.</span>
+        <div className="flex h-[72px] items-center justify-between border-b px-4">
+          <Link to="/" className="flex items-center gap-2 font-semibold">
+            <span className="grid h-8 w-8 place-items-center rounded-md bg-primary text-primary-foreground">
+              उ.
             </span>
-            {!collapsed && (
-              <span className="text-[18px] font-semibold tracking-[-0.3px]">
-                Utsav
-              </span>
-            )}
+            {!collapsed && "Utsav"}
           </Link>
-
           <Button
             variant="ghost"
             size="icon"
-            className="hidden h-8 w-8 md:inline-flex"
+            className="hidden md:inline-flex"
             onClick={() => setCollapsed((v) => !v)}
-            aria-label={
-              collapsed ? "Expand navigation" : "Collapse navigation"
-            }
+            aria-label="Toggle sidebar"
           >
-            {collapsed ? (
-              <ChevronRight className="h-4 w-4" />
-            ) : (
-              <ChevronLeft className="h-4 w-4" />
-            )}
+            {collapsed ? <ChevronRight /> : <ChevronLeft />}
           </Button>
-
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 md:hidden"
+            className="md:hidden"
             onClick={() => setMobileOpen(false)}
             aria-label="Close menu"
           >
-            <X className="h-4 w-4" />
+            <X />
           </Button>
         </div>
-
         {!collapsed && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="mx-3 mt-4 flex items-center gap-3 rounded-md border border-sidebar-border bg-background/60 p-2.5 text-left hover:bg-sidebar-accent">
-                <span className="grid h-8 w-8 place-items-center rounded-sm bg-secondary text-xs font-semibold">
-                  ME
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-semibold">
-                    {org}
-                  </span>
-                  <span className="block text-[11px] text-muted-foreground">
-                    Studio plan
-                  </span>
-                </span>
-                <ChevronsUpDown className="h-4 w-4 text-muted-foreground" />
+              <button className="mx-3 mt-4 flex items-center gap-2 rounded-lg border bg-background p-3 text-left">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">
+                    {active?.name ?? "Select workspace"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {active ? active.demoPlan + " · demo" : "No active workspace"}
+                  </p>
+                </div>
+                <ChevronsUpDown className="h-4 w-4" />
               </button>
             </DropdownMenuTrigger>
-
-            <DropdownMenuContent align="start" className="w-56">
-              <DropdownMenuLabel>Organizations</DropdownMenuLabel>
-              {[
-                "Ahmedabad Cultural Collective",
-                "Jaipur Wedding Studio",
-                "Mumbai Event Productions",
-                "Bengaluru Innovation Forum",
-                "Delhi Corporate Experiences",
-              ].map((name) => (
-                <DropdownMenuItem
-                  key={name}
-                  onClick={() => setOrg(name)}
-                >
-                  {name}
+            <DropdownMenuContent align="start" className="w-60">
+              <DropdownMenuLabel>Your organizations</DropdownMenuLabel>
+              {user.organizations.map((o) => (
+                <DropdownMenuItem key={o.id} onClick={() => void change(o.id)}>
+                  {o.name}
+                  {o.id === active?.id ? " ✓" : ""}
                 </DropdownMenuItem>
               ))}
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() =>
-                  toast.success("Organization settings opened")
-                }
-              >
-                Manage organizations
+              <DropdownMenuItem asChild>
+                <Link to="/signup">Create a workspace</Link>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-
         <nav
+          className="flex-1 overflow-y-auto px-3 py-5 space-y-1"
           aria-label="Workspace navigation"
-          className="flex-1 overflow-y-auto px-3 py-5"
         >
-          {!collapsed && (
-            <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-              Workspace
-            </p>
-          )}
-
-          <div className="space-y-1">
-            {modules.map(({ label, slug, icon: Icon }) => {
-              const active = module === slug && !admin;
-
-              return (
-                <Link
-                  key={slug}
-                  to="/app/$module"
-                  params={{ module: slug }}
-                  onClick={() => setMobileOpen(false)}
-                  title={collapsed ? label : undefined}
-                  className={`group flex h-10 items-center gap-3 rounded-md px-3 text-[13px] transition-colors ${
-                    active
-                      ? "bg-sidebar-primary text-sidebar-primary-foreground font-medium"
-                      : "text-sidebar-foreground hover:bg-sidebar-accent"
-                  }`}
-                >
-                  <Icon className="h-[17px] w-[17px] shrink-0" />
-                  {!collapsed && (
-                    <>
-                      <span className="flex-1 truncate">{label}</span>
-                      {slug === "live-operations" && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-primary-foreground" />
-                      )}
-                    </>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-
-          <div className="mt-6 border-t border-sidebar-border pt-4">
-            {!collapsed && (
-              <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-                Administration
-              </p>
-            )}
-
+          {modules.map(({ label, slug, icon: Icon }) => (
+            <Link
+              key={slug}
+              to="/app/$module"
+              params={{ module: slug }}
+              onClick={() => setMobileOpen(false)}
+              title={label}
+              className={`flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] ${module === slug && !admin ? "bg-sidebar-primary font-medium text-sidebar-primary-foreground" : "hover:bg-sidebar-accent"}`}
+            >
+              <Icon className="h-[17px] w-[17px] shrink-0" />
+              {!collapsed && label}
+            </Link>
+          ))}
+          {user.platformRole === "PLATFORM_ADMIN" && (
             <Link
               to="/admin"
-              title={collapsed ? "Platform administration" : undefined}
-              className={`flex h-10 items-center gap-3 rounded-md px-3 text-[13px] ${
-                admin
-                  ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                  : "text-sidebar-foreground hover:bg-sidebar-accent"
-              }`}
+              className={`mt-4 flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] ${admin ? "bg-sidebar-primary text-sidebar-primary-foreground" : "hover:bg-sidebar-accent"}`}
             >
               <ShieldCheck className="h-[17px] w-[17px] shrink-0" />
-              {!collapsed && <span>Platform admin</span>}
+              {!collapsed && "Platform admin"}
             </Link>
-          </div>
-        </nav>
-
-        <div className="border-t border-sidebar-border p-3">
-          {!collapsed && (
-            <div className="mb-3 rounded-md bg-sidebar-accent/70 p-3">
-              <div className="flex items-center gap-2 text-[12px] font-semibold">
-                <Sparkles className="h-3.5 w-3.5 text-primary" />
-                Your season, in view
-              </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-                Your upcoming events, teams and deadlines in one place.
-              </p>
-            </div>
           )}
-
-          <button
-            onClick={() => toast.info("Help center opened")}
-            className="flex h-9 w-full items-center gap-3 rounded-md px-3 text-[12px] text-muted-foreground hover:bg-sidebar-accent"
+        </nav>
+        <div className="border-t p-3">
+          <Link
+            to="/contact"
+            className="flex h-9 items-center gap-3 px-3 text-xs text-muted-foreground"
           >
             <CircleHelp className="h-4 w-4" />
             {!collapsed && "Help & support"}
-          </button>
+          </Link>
         </div>
       </aside>
     </>

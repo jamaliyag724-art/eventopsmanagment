@@ -14,16 +14,22 @@ export const Route = createFileRoute("/app/$module")({
     const module = modules.find((item) => item.slug === params.module);
     const title = `${module?.label ?? "Workspace"} | Utsav`;
     const description = `Manage ${module?.label.toLowerCase() ?? "event operations"} in your Utsav workspace.`;
-    return { meta: [
-      { title }, { name: "description", content: description },
-      { property: "og:title", content: title }, { property: "og:description", content: description },
-      { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
-    ] };
+    return {
+      meta: [
+        { name: "robots", content: "noindex, nofollow" },
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+    };
   },
   component: ModuleRoute,
 });
 
 function ModuleRoute() {
   const { module } = Route.useParams();
-  return <AppShell module={module} />;
+  return <AppShell module={module} user={Route.useRouteContext().currentUser} />;
 }

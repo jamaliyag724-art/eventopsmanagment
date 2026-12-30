@@ -11,13 +11,21 @@ export const Route = createFileRoute("/app/")({
   },
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "Utsav Workspace | Overview" },
-      { name: "description", content: "A clear operational view of events, budgets, tasks, and teams in the Utsav workspace." },
+      {
+        name: "description",
+        content:
+          "A clear operational view of events, budgets, tasks, and teams in the Utsav workspace.",
+      },
       { property: "og:title", content: "Utsav Workspace | Overview" },
-      { property: "og:description", content: "A clear operational view of events, budgets, tasks, and teams." },
+      {
+        property: "og:description",
+        content: "A clear operational view of events, budgets, tasks, and teams.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: () => <AppShell />,
+  component: () => <AppShell user={Route.useRouteContext().currentUser} />,
 });

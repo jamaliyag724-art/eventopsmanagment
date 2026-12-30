@@ -24,6 +24,8 @@ import {
   Truck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { submitContactEnquiry } from "@/lib/project.functions";
+import { getCurrentUser } from "@/lib/auth.functions";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -464,7 +466,6 @@ function Home() {
   return (
     <>
       <div className="utsav-public utsav-public-marketing">
-        <WelcomeExperience />
         <PublicNav />
         <main
           ref={mainRef}
@@ -929,7 +930,6 @@ export function PublicContentPage({ page }: { page: "features" | "solutions" | "
   return (
     <>
       <div className="utsav-public utsav-public-marketing">
-        <WelcomeExperience />
         <PublicNav
           active={page === "features" ? "Platform" : page === "solutions" ? "Solutions" : "About"}
         />
@@ -1269,51 +1269,34 @@ function ContentPageShowcase({ page }: { page: "features" | "solutions" | "about
 }
 
 export function PricingPage() {
-  const [annual, setAnnual] = useState(true);
   const mainRef = useRef<HTMLElement>(null);
   usePublicReveal(mainRef);
   const plans = [
     {
+      name: "Free",
+      summary: "Explore the workspace.",
+      monthly: 0,
+      annual: 0,
+      features: ["All demo modules", "No real charges"],
+    },
+    {
       name: "Team",
-      summary: "For a small team finding its rhythm.",
-      monthly: 4999,
-      annual: 3999,
-      features: [
-        "Up to 5 active events",
-        "Shared planning & task lists",
-        "Vendor directory",
-        "Core budget tracking",
-      ],
+      summary: "Simulate a team plan.",
+      monthly: 999,
+      annual: 999,
+      features: ["All demo modules", "Simulated billing history"],
     },
     {
       name: "Studio",
-      summary: "For production teams delivering more.",
-      monthly: 14999,
-      annual: 11999,
-      features: [
-        "Unlimited active events",
-        "Team roles & approvals",
-        "Workforce and resources",
-        "Live operations workspace",
-      ],
-    },
-    {
-      name: "Enterprise",
-      summary: "For complex programs across teams.",
-      monthly: null,
-      annual: null,
-      features: [
-        "Portfolio administration",
-        "Custom onboarding",
-        "Advanced access options",
-        "Dedicated success partner",
-      ],
+      summary: "Simulate a studio plan.",
+      monthly: 2499,
+      annual: 2499,
+      features: ["All demo modules", "Simulated billing history"],
     },
   ];
   return (
     <>
       <div className="utsav-public utsav-public-marketing">
-        <WelcomeExperience />
         <PublicNav active="Pricing" />
         <main
           ref={mainRef}
@@ -1332,24 +1315,9 @@ export function PricingPage() {
               <p className="mx-auto mt-4 max-w-lg text-sm text-muted-foreground">
                 Start with the essentials. Grow into a steadier way to deliver.
               </p>
-              <div className="mt-6 inline-flex items-center gap-1 rounded-sm border border-border bg-background p-1">
-                <button
-                  type="button"
-                  onClick={() => setAnnual(false)}
-                  className={`rounded-sm px-4 py-2 text-xs ${!annual ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
-                >
-                  Monthly
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAnnual(true)}
-                  className={`rounded-sm px-4 py-2 text-xs ${annual ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
-                >
-                  Annual · save 20%
-                </button>
-              </div>
               <p className="mt-3 text-[10px] text-muted-foreground">
-                Illustrative preview pricing in INR. Final commercial plans are not yet configured.
+                Academic demo: no payments or subscriptions are charged. Try any simulated plan in
+                workspace settings.
               </p>
             </div>
           </section>
@@ -1378,9 +1346,9 @@ export function PricingPage() {
                     ) : (
                       <>
                         <span className="text-[30px] font-semibold tracking-tight">
-                          ₹{(annual ? plan.annual : plan.monthly)?.toLocaleString("en-IN")}
+                          ₹{plan.monthly?.toLocaleString("en-IN")}
                         </span>
-                        <span className="ml-1 text-xs text-muted-foreground">/ month</span>
+                        <span className="ml-1 text-xs text-muted-foreground">· simulated</span>
                       </>
                     )}
                   </div>
@@ -1389,8 +1357,8 @@ export function PricingPage() {
                     variant={i === 1 ? "default" : "outline"}
                     className="mt-3 h-10 w-full rounded-sm text-xs"
                   >
-                    <Link to="/contact">
-                      {plan.monthly === null ? "Contact sales" : "Discuss this plan"}
+                    <Link to="/signup">
+                      {plan.monthly === null ? "Contact sales" : "Try the demo"}
                     </Link>
                   </Button>
                   <div className="mt-7 border-t border-border pt-5">
@@ -1427,15 +1395,32 @@ export function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   usePublicReveal(mainRef);
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const [sending, setSending] = useState(false);
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSubmitted(true);
-    toast.success("Thanks — your demo enquiry has been captured in this preview.");
+    const f = new FormData(event.currentTarget);
+    setSending(true);
+    try {
+      await submitContactEnquiry({
+        data: {
+          name: String(f.get("name") ?? ""),
+          email: String(f.get("email") ?? ""),
+          company: String(f.get("company") ?? ""),
+          phone: String(f.get("phone") ?? ""),
+          message: String(f.get("message") ?? ""),
+        },
+      });
+      setSubmitted(true);
+      toast.success("Enquiry submitted.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not submit enquiry.");
+    } finally {
+      setSending(false);
+    }
   }
   return (
     <>
       <div className="utsav-public utsav-public-marketing">
-        <WelcomeExperience />
         <PublicNav active="Contact" />
         <main
           ref={mainRef}
@@ -1521,13 +1506,14 @@ export function ContactPage() {
               <Button
                 type="submit"
                 className="mt-6 h-11 w-full rounded-sm text-xs"
-                disabled={submitted}
+                disabled={submitted || sending}
               >
-                {submitted ? "Enquiry captured" : "Send enquiry"}{" "}
+                {submitted ? "Enquiry captured" : sending ? "Sending…" : "Send enquiry"}{" "}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
               <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">
-                Preview only: this form does not send data to a server yet.
+                Your enquiry is saved in the project database for the administrator. No email is
+                sent.
               </p>
             </form>
           </div>
@@ -1542,25 +1528,28 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { data: existingSession } = authClient.useSession();
+  const { data: existingSession, isPending: sessionPending } = authClient.useSession();
   const mainRef = useRef<HTMLElement>(null);
   usePublicReveal(mainRef);
 
   function createOrganizationSlug(name: string) {
-    const normalized = name
-      .normalize("NFKD")
-      .toLowerCase()
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 40) || "utsav-workspace";
+    const normalized =
+      name
+        .normalize("NFKD")
+        .toLowerCase()
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 40) || "utsav-workspace";
     return `${normalized}-${crypto.randomUUID().slice(0, 8)}`;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    const email = String(formData.get("email") ?? "").trim().toLowerCase();
+    const email = String(formData.get("email") ?? "")
+      .trim()
+      .toLowerCase();
     const password = String(formData.get("password") ?? "");
     const name = String(formData.get("name") ?? "").trim();
     const organizationName = String(formData.get("organization") ?? "").trim();
@@ -1581,7 +1570,10 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
           keepCurrentActiveOrganization: false,
         });
         if (organizationResult.error || !organizationResult.data) {
-          throw new Error(organizationResult.error?.message ?? "Your account exists, but the workspace could not be created. Please retry.");
+          throw new Error(
+            organizationResult.error?.message ??
+              "Your account exists, but the workspace could not be created. Please retry.",
+          );
         }
 
         const activeResult = await authClient.organization.setActive({
@@ -1592,25 +1584,39 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
         const signInResult = await authClient.signIn.email({ email, password });
         if (signInResult.error) throw new Error(signInResult.error.message);
 
-        const organizationsResult = await authClient.organization.list();
-        if (organizationsResult.error) throw new Error(organizationsResult.error.message);
-        const firstOrganization = organizationsResult.data?.[0];
+        const account = await getCurrentUser();
+        if (!account) {
+          await authClient.signOut();
+          throw new Error("Account unavailable.");
+        }
+        if (account.platformRole === "PLATFORM_ADMIN" && !account.activeOrganizationId) {
+          await navigate({ to: "/admin" });
+          return;
+        }
+        const firstOrganization =
+          account.organizations.find((o) => o.id === account.activeOrganizationId) ??
+          account.organizations[0];
         if (!firstOrganization) {
           // Keep the valid session: the signup page can then create the first
           // workspace without asking the user to register the same email again.
-          throw new Error("No workspace is linked to this account yet. Use Create an account to set up your first workspace.");
+          await navigate({ to: "/signup" });
+          return;
         }
 
-        const activeResult = await authClient.organization.setActive({
-          organizationId: firstOrganization.id,
-        });
-        if (activeResult.error) throw new Error(activeResult.error.message);
+        if (account.activeOrganizationId !== firstOrganization.id) {
+          const activeResult = await authClient.organization.setActive({
+            organizationId: firstOrganization.id,
+          });
+          if (activeResult.error) throw new Error(activeResult.error.message);
+        }
       }
 
       toast.success(signup ? "Your Utsav workspace is ready." : "Signed in successfully.");
       await navigate({ to: "/app" });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Authentication failed. Please try again.");
+      toast.error(
+        error instanceof Error ? error.message : "Authentication failed. Please try again.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -1630,11 +1636,26 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             {signup
-              ? "Set up a sample workspace for your event team."
+              ? "Create your own workspace for your event team."
               : "Continue to your event operations workspace."}
           </p>
           <form onSubmit={handleSubmit} className="mt-8 space-y-4">
-            {signup && (
+            {signup && existingSession?.user && (
+              <div className="rounded-md border p-3 text-xs">
+                Signed in as {existingSession.user.email}. Create another workspace or{" "}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={async () => {
+                    await authClient.signOut();
+                  }}
+                >
+                  use a different account
+                </button>
+                .
+              </div>
+            )}
+            {signup && !existingSession?.user && (
               <label className="block text-xs font-medium">
                 Your name
                 <Input
@@ -1657,39 +1678,47 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
                 />
               </label>
             )}
-            <label className="block text-xs font-medium">
-              Work email
-              <Input
-                required
-                type="email"
-                name="email"
-                autoComplete="email"
-                placeholder="you@company.com"
-                className="mt-2 h-11 rounded-sm"
-              />
-            </label>
-            <label className="block text-xs font-medium">
-              Password
-              <div className="relative mt-2">
-                <Input
-                  required
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  minLength={12}
-                  autoComplete={signup ? "new-password" : "current-password"}
-                  placeholder="At least 12 characters"
-                  className="h-11 rounded-sm pr-20"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-muted-foreground"
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
-              </div>
-            </label>
-            <Button type="submit" disabled={isSubmitting} className="h-11 w-full rounded-sm text-xs">
+            {(!signup || !existingSession?.user) && (
+              <>
+                <label className="block text-xs font-medium">
+                  Work email
+                  <Input
+                    required
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    placeholder="you@company.com"
+                    className="mt-2 h-11 rounded-sm"
+                  />
+                </label>
+                <label className="block text-xs font-medium">
+                  Password
+                  <div className="relative mt-2">
+                    <Input
+                      required
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      minLength={12}
+                      autoComplete={signup ? "new-password" : "current-password"}
+                      placeholder="At least 12 characters"
+                      className="h-11 rounded-sm pr-20"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-muted-foreground"
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                </label>
+              </>
+            )}
+            <Button
+              type="submit"
+              disabled={isSubmitting || (signup && sessionPending)}
+              className="h-11 w-full rounded-sm text-xs"
+            >
               {isSubmitting ? "Please wait…" : signup ? "Create workspace" : "Sign in"}{" "}
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
@@ -1701,7 +1730,8 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
             </Link>
           </p>
           <p className="mt-7 text-center text-[10px] leading-relaxed text-muted-foreground">
-            Secure account access for your organization. Use at least 12 characters for your password.
+            Secure account access for your organization. Use at least 12 characters for your
+            password.
           </p>
         </div>
         <p className="text-[10px] text-muted-foreground">© {new Date().getFullYear()} Utsav</p>

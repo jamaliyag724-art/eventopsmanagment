@@ -62,14 +62,15 @@ enum BookingStatus {
 // Better Auth core models. Keep these model names and fields aligned with
 // Better Auth's Prisma adapter and organization plugin.
 model User {
-  id            String   @id
+  id            String    @id
   name          String
-  email         String   @unique
-  emailVerified Boolean  @default(false)
+  email         String    @unique
+  emailVerified Boolean   @default(false)
   image         String?
-  platformRole  String   @default("USER")
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  platformRole  String    @default("USER")
+  disabledAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   sessions          Session[]
   accounts          Account[]
@@ -140,12 +141,14 @@ model Verification {
 // Better Auth organization plugin models. A user can belong to several
 // organizations; all operational records below are organization-scoped.
 model Organization {
-  id        String   @id
-  name      String
-  slug      String   @unique
-  logo      String?
-  metadata  String?
-  createdAt DateTime @default(now())
+  id         String    @id
+  name       String
+  slug       String    @unique
+  logo       String?
+  metadata   String?
+  demoPlan   String    @default("FREE")
+  disabledAt DateTime?
+  createdAt  DateTime  @default(now())
 
   members               Member[]
   invitations           Invitation[]
@@ -165,6 +168,8 @@ model Organization {
   workshopRegistrations WorkshopRegistration[]
   documents             Document[]
   auditLogs             AuditLog[]
+  incidents             Incident[]
+  demoPayments          DemoPayment[]
 
   @@map("organization")
 }
@@ -232,6 +237,7 @@ model Event {
   resourceBookings  ResourceBooking[]
   workshops         Workshop[]
   documents         Document[]
+  incidents         Incident[]
 
   @@unique([id, organizationId])
   @@index([organizationId, status, startAt])
@@ -547,6 +553,7 @@ model Document {
   mimeType       String
   sizeBytes      BigInt
   storageKey     String   @unique
+  payload        Bytes?
   category       String?
   createdAt      DateTime @default(now())
 
@@ -578,4 +585,59 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([entityType, entityId])
   @@map("audit_log")
+}
+
+// Project-only modules. No email provider or payment processor is required.
+model Incident {
+  id             String       @id @default(cuid())
+  organizationId String
+  eventId        String
+  title          String
+  description    String?
+  status         String       @default("OPEN")
+  priority       String       @default("MEDIUM")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  event          Event        @relation(fields: [eventId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@index([organizationId, status, createdAt])
+  @@map("incident")
+}
+
+model ContactEnquiry {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  company   String?
+  phone     String?
+  message   String
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@map("contact_enquiry")
+}
+
+model DemoPayment {
+  id             String       @id @default(cuid())
+  organizationId String
+  plan           String
+  amount         Decimal      @db.Decimal(14, 2)
+  status         String       @default("SIMULATED")
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@map("demo_payment")
+}
+
+model PublicPageView {
+  day   DateTime @db.Date
+  path  String
+  views Int      @default(0)
+
+  @@id([day, path])
+  @@map("public_page_view")
 }
