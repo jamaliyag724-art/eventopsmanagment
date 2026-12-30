@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -1524,11 +1525,32 @@ export function ContactPage() {
   );
 }
 
+type AuthSessionData = ReturnType<typeof authClient.useSession>["data"];
 export function AuthPage({ signup = false }: { signup?: boolean }) {
+  return signup ? (
+    <SignupAuthPage />
+  ) : (
+    <AuthPageForm signup={false} existingSession={null} sessionPending={false} />
+  );
+}
+function SignupAuthPage() {
+  const { data: existingSession, isPending } = authClient.useSession();
+  return <AuthPageForm signup existingSession={existingSession} sessionPending={isPending} />;
+}
+function AuthPageForm({
+  signup,
+  existingSession,
+  sessionPending,
+}: {
+  signup: boolean;
+  existingSession: AuthSessionData;
+  sessionPending: boolean;
+}) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const submittingRef = useRef(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { data: existingSession, isPending: sessionPending } = authClient.useSession();
   const mainRef = useRef<HTMLElement>(null);
   usePublicReveal(mainRef);
 
@@ -1546,6 +1568,8 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittingRef.current || (signup && sessionPending)) return;
+    submittingRef.current = true;
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") ?? "")
       .trim()
@@ -1580,9 +1604,11 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
           organizationId: organizationResult.data.id,
         });
         if (activeResult.error) throw new Error(activeResult.error.message);
+        queryClient.clear();
       } else {
         const signInResult = await authClient.signIn.email({ email, password });
         if (signInResult.error) throw new Error(signInResult.error.message);
+        queryClient.clear();
 
         const account = await getCurrentUser();
         if (!account) {
@@ -1618,6 +1644,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
         error instanceof Error ? error.message : "Authentication failed. Please try again.",
       );
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   }
@@ -1717,9 +1744,16 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
             <Button
               type="submit"
               disabled={isSubmitting || (signup && sessionPending)}
+              aria-busy={isSubmitting || (signup && sessionPending)}
               className="h-11 w-full rounded-sm text-xs"
             >
-              {isSubmitting ? "Please wait…" : signup ? "Create workspace" : "Sign in"}{" "}
+              {isSubmitting
+                ? "Please wait…"
+                : signup && sessionPending
+                  ? "Checking account…"
+                  : signup
+                    ? "Create workspace"
+                    : "Sign in"}{" "}
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </form>

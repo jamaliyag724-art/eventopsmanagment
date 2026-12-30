@@ -29,6 +29,8 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
+- Tenant data reads and writes must derive organization scope from the verified Better Auth session and enforce it server-side to preserve organization-level isolation.
+
 <!-- AGENT-MEMORY:BEGIN -->
 - Keep public pages as distinct route leaves with page-specific metadata, and render operational modules through a shared `/app` workspace shell to keep navigation and controls consistent.
 - Keep policy content on distinct public route leaves with page-specific metadata; share presentation through one reusable legal-page view so each policy remains directly addressable.

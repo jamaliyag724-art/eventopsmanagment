@@ -1,3 +1,4 @@
+import { workspaceQueryKeys } from "@/lib/workspace-query-keys";
 import { useState, type ReactNode, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
@@ -74,7 +75,10 @@ function assertResult(result: { error?: { message?: string | undefined } | null 
 }
 export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
   const org = user.activeOrganizationId!,
-    q = useQuery({ queryKey: ["tenant", org, "settings"], queryFn: () => getWorkspaceSettings() }),
+    q = useQuery({
+      queryKey: ["tenant", org, user.id, "settings"],
+      queryFn: () => getWorkspaceSettings(),
+    }),
     qc = useQueryClient(),
     router = useRouter();
   const [name, setName] = useState(user.name),
@@ -432,9 +436,15 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
     </div>
   );
 }
-export function DocumentsWorkspace({ organizationId }: { organizationId: string }) {
+export function DocumentsWorkspace({
+  organizationId,
+  userId,
+}: {
+  organizationId: string;
+  userId: string;
+}) {
   const q = useQuery({
-      queryKey: ["tenant", organizationId, "documents"],
+      queryKey: ["tenant", organizationId, userId, "documents"],
       queryFn: () => listDocuments(),
     }),
     qc = useQueryClient(),
@@ -582,13 +592,15 @@ export function DocumentsWorkspace({ organizationId }: { organizationId: string 
 }
 export function AnalyticsWorkspace({
   organizationId,
+  userId,
   intelligence = false,
 }: {
   organizationId: string;
+  userId: string;
   intelligence?: boolean;
 }) {
   const q = useQuery({
-      queryKey: ["tenant", organizationId, "overview"],
+      queryKey: workspaceQueryKeys.overview(organizationId, userId),
       queryFn: () => getOrganizationOverview(),
       staleTime: 20000,
     }),

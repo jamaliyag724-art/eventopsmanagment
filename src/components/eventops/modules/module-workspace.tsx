@@ -1,4 +1,6 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { workspaceQueryKeys } from "@/lib/workspace-query-keys";
 import {
   Activity,
   AlertTriangle,
@@ -515,7 +517,17 @@ function Panel({ children, className = "" }: { children: React.ReactNode; classN
   );
 }
 
-export function ModuleWorkspace({ module, search = "" }: { module: string; search?: string }) {
+export function ModuleWorkspace({
+  module,
+  search = "",
+  organizationId,
+  userId,
+}: {
+  module: string;
+  search?: string;
+  organizationId?: string;
+  userId?: string;
+}) {
   const [rows, setRows] = useState<Row[]>(() => seed[module] ?? []);
   const [filter, setFilter] = useState("All");
   const [view, setView] = useState(module === "planning" ? "Board" : "Table");
@@ -569,7 +581,14 @@ export function ModuleWorkspace({ module, search = "" }: { module: string; searc
         Module not found.
       </div>
     );
-  if (module === "planning") return <PlanningTasksWorkspace search={search} />;
+  if (module === "planning")
+    return organizationId && userId ? (
+      <PlanningTasksWorkspace search={search} organizationId={organizationId} userId={userId} />
+    ) : (
+      <Panel>
+        <p>Workspace context unavailable. Reload Utsav to open Planning & Tasks.</p>
+      </Panel>
+    );
 
   const addLabel =
     module === "planning"
@@ -1291,13 +1310,42 @@ const taskStatusValue: Record<string, PlanningTask["status"]> = {
   Done: "DONE",
 };
 
-function PlanningTasksWorkspace({ search = "" }: { search?: string }) {
-  const [assignees, setAssignees] = useState<{ id: string; name: string }[]>([]);
-  const [tasks, setTasks] = useState<PlanningTask[]>([]);
-  const [events, setEvents] = useState<PlanningEvent[]>([]);
-  const [loading, setLoading] = useState(true);
+function PlanningTasksWorkspace({
+  search = "",
+  organizationId,
+  userId,
+}: {
+  search?: string;
+  organizationId: string;
+  userId: string;
+}) {
+  const queryClient = useQueryClient();
+  const tasksQuery = useQuery({
+    queryKey: workspaceQueryKeys.tasks(organizationId, userId),
+    queryFn: () => listOrganizationTasks(),
+    staleTime: 30_000,
+  });
+  const eventsQuery = useQuery({
+    queryKey: workspaceQueryKeys.events(organizationId, userId),
+    queryFn: () => listOrganizationEvents(),
+    staleTime: 30_000,
+  });
+  const assigneesQuery = useQuery({
+    queryKey: workspaceQueryKeys.assignees(organizationId, userId),
+    queryFn: () => listTaskAssignees(),
+    staleTime: 30_000,
+  });
+  const tasks: PlanningTask[] = tasksQuery.data ?? [];
+  const events = useMemo<PlanningEvent[]>(
+    () => (eventsQuery.data ?? []).map(({ id, name }) => ({ id, name })),
+    [eventsQuery.data],
+  );
+  const assignees = assigneesQuery.data ?? [];
+  const loading = tasksQuery.isPending || eventsQuery.isPending || assigneesQuery.isPending;
+  const loadError =
+    [tasksQuery, eventsQuery, assigneesQuery].find((q) => q.isError)?.error?.message ?? "";
   const [saving, setSaving] = useState(false);
-  const [loadError, setLoadError] = useState("");
+  const savingRef = useRef(false);
   const [view, setView] = useState("Board");
   const [filter, setFilter] = useState("All");
   const [dialog, setDialog] = useState(false);
@@ -1314,27 +1362,11 @@ function PlanningTasksWorkspace({ search = "" }: { search?: string }) {
   });
 
   const load = async () => {
-    setLoadError("");
-    try {
-      const [taskRows, eventRows, members] = await Promise.all([
-        listOrganizationTasks(),
-        listOrganizationEvents(),
-        listTaskAssignees(),
-      ]);
-      setAssignees(members);
-      setTasks(taskRows as PlanningTask[]);
-      setEvents(eventRows.map((event) => ({ id: event.id, name: event.name })));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Unable to load tasks.";
-      setLoadError(message);
-    } finally {
-      setLoading(false);
-    }
+    await queryClient.invalidateQueries({ queryKey: workspaceQueryKeys.tenant(organizationId) });
   };
-
-  useEffect(() => {
-    void load();
-  }, []);
+  const retryLoading = () => {
+    void Promise.all([tasksQuery.refetch(), eventsQuery.refetch(), assigneesQuery.refetch()]);
+  };
 
   const filtered = useMemo(
     () =>
@@ -1385,6 +1417,8 @@ function PlanningTasksWorkspace({ search = "" }: { search?: string }) {
       toast.error("Select an event before creating a task.");
       return;
     }
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       const dueAt = draft.dueDate ? new Date(`${draft.dueDate}T23:59:00+05:30`) : undefined;
@@ -1421,6 +1455,7 @@ function PlanningTasksWorkspace({ search = "" }: { search?: string }) {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save task.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -1548,15 +1583,7 @@ function PlanningTasksWorkspace({ search = "" }: { search?: string }) {
         <Panel>
           <p className="text-sm font-medium text-destructive">Could not load tasks</p>
           <p className="mt-1 text-xs text-muted-foreground">{loadError}</p>
-          <Button
-            className="mt-3"
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setLoading(true);
-              void load();
-            }}
-          >
+          <Button className="mt-3" size="sm" variant="outline" onClick={retryLoading}>
             Retry
           </Button>
         </Panel>

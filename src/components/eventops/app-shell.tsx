@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { workspaceQueryKeys } from "@/lib/workspace-query-keys";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { ElementType, ReactNode } from "react";
 import {
   ShieldCheck,
@@ -50,15 +53,50 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
-import { ModuleWorkspace } from "./modules/module-workspace";
+
 import { EventCoverImage } from "./event-cover-image";
-import { RealAdmin } from "./admin/real-admin";
-import { RecordsWorkspace } from "./modules/records-workspace";
-import { SettingsWorkspace, DocumentsWorkspace, AnalyticsWorkspace } from "./modules/project-pages";
+
 import { moduleResources } from "@/lib/records.config";
 import type { CurrentUserContext } from "@/lib/auth.functions";
 import { createOrganizationEvent, listOrganizationEvents } from "@/lib/events.functions";
 import { getOrganizationOverview } from "@/lib/overview.functions";
+
+const ModuleWorkspace = lazy(() =>
+  import("./modules/module-workspace").then((m) => ({ default: m.ModuleWorkspace })),
+);
+const RealAdmin = lazy(() => import("./admin/real-admin").then((m) => ({ default: m.RealAdmin })));
+const RecordsWorkspace = lazy(() =>
+  import("./modules/records-workspace").then((m) => ({ default: m.RecordsWorkspace })),
+);
+const SettingsWorkspace = lazy(() =>
+  import("./modules/project-pages").then((m) => ({ default: m.SettingsWorkspace })),
+);
+const DocumentsWorkspace = lazy(() =>
+  import("./modules/project-pages").then((m) => ({ default: m.DocumentsWorkspace })),
+);
+const AnalyticsWorkspace = lazy(() =>
+  import("./modules/project-pages").then((m) => ({ default: m.AnalyticsWorkspace })),
+);
+
+function WorkspaceSectionSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading workspace section"
+      aria-busy="true"
+      className="space-y-5"
+    >
+      <Skeleton className="h-9 w-56" />
+      <Skeleton className="h-4 w-2/3 max-w-xl" />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-24 rounded-xl" />
+      </div>
+      <Skeleton className="h-64 rounded-xl" />
+    </div>
+  );
+}
 
 export function AppShell({
   module = "overview",
@@ -108,26 +146,42 @@ export function AppShell({
           setNotificationsOpen={setNotificationsOpen}
         />
         <main
-          key={orgId + module}
+          key={JSON.stringify([user.id, orgId, module])}
           className="mx-auto w-full max-w-[1540px] px-4 pb-12 pt-7 md:px-8 md:pt-9"
         >
-          {admin ? (
-            <RealAdmin search={search} userId={user.id} />
-          ) : module === "overview" ? (
-            <Overview search={search} />
-          ) : module === "planning" ? (
-            <ModuleWorkspace module={module} search={search} />
-          ) : module === "settings" ? (
-            <SettingsWorkspace user={user} />
-          ) : module === "documents" ? (
-            <DocumentsWorkspace organizationId={orgId} />
-          ) : module === "analytics" || module === "intelligence" ? (
-            <AnalyticsWorkspace organizationId={orgId} intelligence={module === "intelligence"} />
-          ) : moduleResources[module] ? (
-            <RecordsWorkspace module={module} search={search} organizationId={orgId} />
-          ) : (
-            <p>Module not found.</p>
-          )}
+          <Suspense fallback={<WorkspaceSectionSkeleton />}>
+            {admin ? (
+              <RealAdmin search={search} userId={user.id} />
+            ) : module === "overview" ? (
+              <Overview search={search} organizationId={orgId} userId={user.id} />
+            ) : module === "planning" ? (
+              <ModuleWorkspace
+                module={module}
+                search={search}
+                organizationId={orgId}
+                userId={user.id}
+              />
+            ) : module === "settings" ? (
+              <SettingsWorkspace user={user} />
+            ) : module === "documents" ? (
+              <DocumentsWorkspace organizationId={orgId} userId={user.id} />
+            ) : module === "analytics" || module === "intelligence" ? (
+              <AnalyticsWorkspace
+                organizationId={orgId}
+                userId={user.id}
+                intelligence={module === "intelligence"}
+              />
+            ) : moduleResources[module] ? (
+              <RecordsWorkspace
+                module={module}
+                search={search}
+                organizationId={orgId}
+                userId={user.id}
+              />
+            ) : (
+              <p>Module not found.</p>
+            )}
+          </Suspense>
         </main>
       </div>
     </div>
@@ -237,28 +291,32 @@ function formatRelativeTime(value: string): string {
   return `${days}d ago`;
 }
 
-function Overview({ search }: { search: string }) {
-  const [overview, setOverview] = useState<OverviewData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
+function Overview({
+  search,
+  organizationId,
+  userId,
+}: {
+  search: string;
+  organizationId: string;
+  userId: string;
+}) {
+  const queryClient = useQueryClient();
+  const overviewQuery = useQuery({
+    queryKey: workspaceQueryKeys.overview(organizationId, userId),
+    queryFn: () => getOrganizationOverview(),
+    enabled: Boolean(organizationId && userId),
+    staleTime: 30_000,
+  });
+  const overview = overviewQuery.data ?? null;
+  const loading = overviewQuery.isPending;
+  const loadError = overviewQuery.isError
+    ? overviewQuery.error instanceof Error
+      ? overviewQuery.error.message
+      : "Could not load workspace overview."
+    : null;
   const loadOverview = async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const result = await getOrganizationOverview();
-      setOverview(result);
-    } catch (error) {
-      console.error("Failed to load organization overview:", error);
-      setLoadError(error instanceof Error ? error.message : "Could not load workspace overview.");
-    } finally {
-      setLoading(false);
-    }
+    await queryClient.invalidateQueries({ queryKey: workspaceQueryKeys.tenant(organizationId) });
   };
-
-  useEffect(() => {
-    void loadOverview();
-  }, []);
 
   const metrics = overview?.metrics;
   const normalizedSearch = search.trim().toLowerCase();
@@ -327,6 +385,14 @@ function Overview({ search }: { search: string }) {
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
           <p className="font-semibold">Could not load live overview data</p>
           <p className="mt-1 text-muted-foreground">{loadError}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            onClick={() => void overviewQuery.refetch()}
+          >
+            Retry
+          </Button>
         </div>
       )}
 

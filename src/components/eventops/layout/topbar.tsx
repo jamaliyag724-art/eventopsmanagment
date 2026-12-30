@@ -40,7 +40,7 @@ export function Topbar({
   const router = useRouter(),
     cache = useQueryClient();
   const activity = useQuery({
-    queryKey: ["tenant", user.activeOrganizationId, "activity"],
+    queryKey: ["tenant", user.activeOrganizationId, user.id, "activity"],
     queryFn: () => listActivity(),
     enabled: notificationsOpen && !!user.activeOrganizationId,
   });

@@ -49,10 +49,12 @@ export function RecordsWorkspace({
   module,
   search,
   organizationId,
+  userId,
 }: {
   module: string;
   search: string;
   organizationId: string;
+  userId: string;
 }) {
   const keys = moduleResources[module] ?? [];
   const [resource, setResource] = useState<ResourceKey>(keys[0] ?? "events");
@@ -94,6 +96,7 @@ export function RecordsWorkspace({
           resource={resource}
           search={search}
           organizationId={organizationId}
+          userId={userId}
         />
       ) : (
         <p>Module unavailable.</p>
@@ -118,10 +121,12 @@ function RecordTable({
   resource,
   search,
   organizationId,
+  userId,
 }: {
   resource: ResourceKey;
   search: string;
   organizationId: string;
+  userId: string;
 }) {
   const definition = recordDefinitions[resource];
   const fields: RecordField[] = definition.fields;
@@ -141,12 +146,12 @@ function RecordTable({
     return () => clearTimeout(timer);
   }, [search]);
   const query = useQuery({
-    queryKey: ["tenant", organizationId, "records", resource, page, filter],
+    queryKey: ["tenant", organizationId, userId, "records", resource, page, filter],
     queryFn: () => listRecords({ data: { resource, page, search: filter } }),
     staleTime: 20000,
   });
   const options = useQuery({
-    queryKey: ["tenant", organizationId, "options"],
+    queryKey: ["tenant", organizationId, userId, "options"],
     queryFn: () => listRecordOptions(),
     staleTime: 20000,
   });
