@@ -1,28 +1,49 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
+import { createFileRoute } from "@tanstack/react-router";
 import { getCurrentUser } from "@/lib/auth.functions";
-import { AppShell } from "@/components/eventops/app-shell";
+import { AdminSignIn } from "@/components/eventops/admin/admin-sign-in";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const AdminDashboard = lazy(() =>
+  import("@/components/eventops/admin/admin-dashboard").then((m) => ({
+    default: m.AdminDashboard,
+  })),
+);
 
 export const Route = createFileRoute("/admin")({
+  // Return no administrative identity to anonymous or ordinary workspace users.
+  // Every admin server function separately enforces requirePlatformAdmin().
   beforeLoad: async () => {
     const user = await getCurrentUser();
-    if (!user) throw redirect({ to: "/login" });
-    if (user.platformRole !== "PLATFORM_ADMIN") throw redirect({ to: "/app" });
-    return { currentUser: user };
+    return { administrator: user?.platformRole === "PLATFORM_ADMIN" ? user : null };
   },
   head: () => ({
     meta: [
       { name: "robots", content: "noindex, nofollow" },
-      { title: "Platform Administration | Utsav" },
-      {
-        name: "description",
-        content:
-          "Review organizations, subscriptions, users, and platform activity in the Utsav demo administration area.",
-      },
-      { property: "og:title", content: "Platform Administration | Utsav" },
-      { property: "og:description", content: "A platform-wide overview for Utsav administrators." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { title: "Utsav | Platform Administration" },
+      { name: "description", content: "Restricted Utsav administration workspace." },
     ],
   }),
-  component: () => <AppShell admin user={Route.useRouteContext().currentUser} />,
+  component: AdminRoute,
 });
+
+function AdminRoute() {
+  const { administrator } = Route.useRouteContext();
+  if (!administrator) return <AdminSignIn />;
+  return (
+    <Suspense
+      fallback={
+        <div
+          className="mx-auto max-w-6xl space-y-4 p-8"
+          role="status"
+          aria-label="Loading administration"
+        >
+          <Skeleton className="h-12 w-60" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      }
+    >
+      <AdminDashboard key={administrator.id} user={administrator} />
+    </Suspense>
+  );
+}
