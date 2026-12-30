@@ -7,25 +7,29 @@ export const Route = createFileRoute("/app/$module")({
   beforeLoad: async () => {
     const user = await getCurrentUser();
     if (!user) throw redirect({ to: "/login" });
-    const organizationId = user.activeOrganizationId;
-    if (!organizationId) throw redirect({ to: "/signup" });
-    return { currentUser: user, organizationId };
+    if (!user.activeOrganizationId) throw redirect({ to: "/signup" });
+    return { currentUser: user };
   },
   head: ({ params }) => {
     const module = modules.find((item) => item.slug === params.module);
     const title = `${module?.label ?? "Workspace"} | Utsav`;
     const description = `Manage ${module?.label.toLowerCase() ?? "event operations"} in your Utsav workspace.`;
-    return { meta: [
-      { title }, { name: "description", content: description },
-      { property: "og:title", content: title }, { property: "og:description", content: description },
-      { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
-    ] };
+    return {
+      meta: [
+        { name: "robots", content: "noindex, nofollow" },
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+    };
   },
   component: ModuleRoute,
 });
 
 function ModuleRoute() {
   const { module } = Route.useParams();
-  const { currentUser, organizationId } = Route.useRouteContext();
-  return <AppShell module={module} currentUser={currentUser} organizationId={organizationId} />;
+  return <AppShell module={module} user={Route.useRouteContext().currentUser} />;
 }

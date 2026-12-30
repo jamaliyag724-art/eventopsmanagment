@@ -63,6 +63,20 @@ function createUtsavAuth() {
     basePath: "/api/auth",
     secret: getAuthSecret(),
     database: prismaAdapter(getPrisma(), { provider: "postgresql" }),
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session) => {
+            const user = await getPrisma().user.findUnique({
+              where: { id: session.userId },
+              select: { disabledAt: true },
+            });
+            if (!user || user.disabledAt) return false;
+            return { data: session };
+          },
+        },
+      },
+    },
     trustedOrigins: getTrustedOrigins(baseURL),
     emailAndPassword: {
       enabled: true,
@@ -74,10 +88,11 @@ function createUtsavAuth() {
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,
       cookieCache: {
-        enabled: true,
-        maxAge: 5 * 60,
+        enabled: false,
       },
     },
+    // Demo has no email service; do not claim verification or recovery.
+    rateLimit: { enabled: true, window: 60, max: 100 },
     plugins: [
       organization({
         ac: organizationAccess,

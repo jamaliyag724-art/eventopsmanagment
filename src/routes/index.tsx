@@ -6,7 +6,10 @@ import { PublicHome } from "@/components/eventops/public-site";
 
 export const Route = createFileRoute("/")({
   head: () => ({
+    links: [{ rel: "canonical", href: "https://utsav-alpha-one.vercel.app/" }],
     meta: [
+      { property: "og:url", content: "https://utsav-alpha-one.vercel.app/" },
+      { property: "og:image", content: "https://utsav-alpha-one.vercel.app/utsav-conference.webp" },
       {
         title: "Utsav | From Vision to Celebration",
       },
@@ -25,8 +28,7 @@ export const Route = createFileRoute("/")({
       },
       {
         property: "og:description",
-        content:
-          "One workspace to plan, organize, execute and analyze every event.",
+        content: "One workspace to plan, organize, execute and analyze every event.",
       },
       {
         property: "og:type",

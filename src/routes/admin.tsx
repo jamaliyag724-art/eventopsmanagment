@@ -9,17 +9,20 @@ export const Route = createFileRoute("/admin")({
     if (user.platformRole !== "PLATFORM_ADMIN") throw redirect({ to: "/app" });
     return { currentUser: user };
   },
-  head: () => ({ meta: [
-    { title: "Platform Administration | Utsav" },
-    { name: "description", content: "Review organizations, subscriptions, users, and platform activity in the Utsav demo administration area." },
-    { property: "og:title", content: "Platform Administration | Utsav" },
-    { property: "og:description", content: "A platform-wide overview for Utsav administrators." },
-    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
-  ] }),
-  component: AdminRoute,
+  head: () => ({
+    meta: [
+      { name: "robots", content: "noindex, nofollow" },
+      { title: "Platform Administration | Utsav" },
+      {
+        name: "description",
+        content:
+          "Review organizations, subscriptions, users, and platform activity in the Utsav demo administration area.",
+      },
+      { property: "og:title", content: "Platform Administration | Utsav" },
+      { property: "og:description", content: "A platform-wide overview for Utsav administrators." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: () => <AppShell admin user={Route.useRouteContext().currentUser} />,
 });
-
-function AdminRoute() {
-  const { currentUser } = Route.useRouteContext();
-  return <AppShell admin currentUser={currentUser} />;
-}

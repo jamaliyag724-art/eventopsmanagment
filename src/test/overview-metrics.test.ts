@@ -20,6 +20,17 @@ describe("overview task status metrics", () => {
     });
   });
 
+  it("adds status counts across several events", () => {
+    const summary = summarizeTaskStatuses([
+      { status: "DONE", _count: { _all: 2 } },
+      { status: "DONE", _count: { _all: 3 } },
+      { status: "TODO", _count: { _all: 1 } },
+    ]);
+    expect(summary.doneTasks).toBe(5);
+    expect(summary.totalTasks).toBe(6);
+    expect(summary.activeTasks).toBe(1);
+  });
+
   it("returns zeroed metrics when the organization has no tasks", () => {
     expect(summarizeTaskStatuses([])).toEqual({
       totalTasks: 0,

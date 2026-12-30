@@ -1,0 +1,7 @@
+# Consolidated update
+
+The updated active app shell routes all 14 operational modules to database-backed views. The original presentation components are retained where useful; some old demo component implementations and fixture arrays remain in source as legacy design references but are no longer used as the active route for the replaced modules.
+
+New source: records.config.ts (client metadata), records.functions.ts (tenant-scoped database operations), project.functions.ts (admin, contact, billing, traffic, documents), records-workspace.tsx, project-pages.tsx, real-admin.tsx; authorization and tasks strengthened. Additive migration 20261230160000_project_modules introduces Incident, ContactEnquiry, DemoPayment, PublicPageView and additional columns on existing User, Organization and Document. No original migration history was rewritten.
+
+The existing light ivory/terracotta style is refined; blocking welcome/startup overlays were removed. Existing public images are reused. User accounts are based on a unique email and name, not a separate username. Admin never stores or views plaintext passwords. The billing prices are illustrative only and were chosen for the demo (₹0, ₹999, ₹2499); they do not represent market prices. No real payment or email integration. Traffic disabled by default. The old project phase docs and prototype source are archival, not current setup instructions; use README.md and the acceptance checklist.

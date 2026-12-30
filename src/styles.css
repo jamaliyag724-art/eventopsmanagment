@@ -762,3 +762,20 @@
 .utsav-public-main[data-public-page="about"] > section:first-of-type {
   background-image: radial-gradient(ellipse at 78% 18%, rgba(181, 126, 73, .13), transparent 36%), linear-gradient(115deg, #f4eee3 0%, #f8f3e9 100%);
 }
+
+/* Utsav workspace: warm ivory, deep terracotta and clearer form contrast. */
+.app-frame {
+  --background: oklch(0.975 0.009 83);
+  --card: oklch(0.997 0.003 85);
+  --sidebar: oklch(0.965 0.014 82);
+  --sidebar-primary: oklch(0.46 0.115 38);
+  --primary: oklch(0.48 0.12 38);
+  --border: oklch(0.895 0.018 78);
+  --sidebar-border: oklch(0.895 0.018 78);
+  --destructive: oklch(0.48 0.17 26);
+}
+.app-frame :focus-visible { outline-offset: 2px; }
+.app-frame table th { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .app-frame *, .utsav-public * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

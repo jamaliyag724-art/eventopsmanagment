@@ -9,52 +9,43 @@ export type CurrentUserContext = {
   email: string;
   platformRole: string;
   activeOrganizationId: string | null;
+  organizationRole: string | null;
+  organizations: { id: string; name: string; role: string; demoPlan: string }[];
 };
 
-/**
- * Return only session data that has been re-checked against the database.
- * In particular, never trust activeOrganizationId from the session alone:
- * confirm the user still has a membership in that organization.
- */
 export const getCurrentUser = createServerFn({ method: "GET" }).handler(
   async (): Promise<CurrentUserContext | null> => {
     const session = await getAuth().api.getSession({ headers: getRequestHeaders() });
     if (!session) return null;
-
-    const organizationId = session.session.activeOrganizationId ?? null;
-    const prisma = getPrisma();
-    let platformRole: string;
-    let hasMembership = false;
-    if (organizationId) {
-      const user = await prisma.user.findUnique({
-        where: { id: session.user.id },
-        select: {
-          platformRole: true,
-          memberships: {
-            where: { organizationId },
-            select: { id: true },
-            take: 1,
+    const user = await getPrisma().user.findUnique({
+      where: { id: session.user.id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        platformRole: true,
+        disabledAt: true,
+        memberships: {
+          where: { organization: { disabledAt: null } },
+          orderBy: { createdAt: "asc" },
+          select: {
+            role: true,
+            organization: { select: { id: true, name: true, demoPlan: true } },
           },
         },
-      });
-      if (!user) return null;
-      platformRole = user.platformRole;
-      hasMembership = user.memberships.length > 0;
-    } else {
-      const user = await prisma.user.findUnique({
-        where: { id: session.user.id },
-        select: { platformRole: true },
-      });
-      if (!user) return null;
-      platformRole = user.platformRole;
-    }
-
+      },
+    });
+    if (!user || user.disabledAt) return null;
+    const organizations = user.memberships.map((m) => ({ ...m.organization, role: m.role }));
+    const active = organizations.find((o) => o.id === session.session.activeOrganizationId);
     return {
-      id: session.user.id,
-      name: session.user.name,
-      email: session.user.email,
-      platformRole,
-      activeOrganizationId: hasMembership ? organizationId : null,
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      platformRole: user.platformRole,
+      activeOrganizationId: active?.id ?? null,
+      organizationRole: active?.role ?? null,
+      organizations,
     };
   },
 );

@@ -15,12 +15,14 @@ export function getPrisma(): PrismaClient {
 
   const connectionString = process.env["DATABASE_URL"];
   if (!connectionString) {
-    throw new Error("DATABASE_URL is missing. Configure it in Vercel Environment Variables and local .env.");
+    throw new Error(
+      "DATABASE_URL is missing. Configure it in Vercel Environment Variables and local .env.",
+    );
   }
 
   const adapter = new PrismaPg({
     connectionString,
-    max: 1,
+    max: 2,
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 30_000,
   });

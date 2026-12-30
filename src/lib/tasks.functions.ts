@@ -1,28 +1,15 @@
-
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getPrisma } from "@/lib/db";
-import {
-  requireOrganizationRole,
-  requireTenantContext,
-} from "@/lib/tenant-context";
+import { requireOrganizationRole, requireTenantContext } from "@/lib/tenant-context";
 
-const taskStatusSchema = z.enum([
-  "TODO",
-  "IN_PROGRESS",
-  "BLOCKED",
-  "DONE",
-]);
+const taskStatusSchema = z.enum(["TODO", "IN_PROGRESS", "BLOCKED", "DONE"]);
 
-const taskPrioritySchema = z.enum([
-  "LOW",
-  "MEDIUM",
-  "HIGH",
-  "URGENT",
-]);
+const taskPrioritySchema = z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]);
 
 const createTaskInput = z.object({
   eventId: z.string().min(1),
+  assigneeId: z.string().min(1).nullable().optional(),
   title: z.string().trim().min(2).max(180),
   description: z.string().trim().max(4000).optional(),
   status: taskStatusSchema.default("TODO"),
@@ -32,6 +19,7 @@ const createTaskInput = z.object({
 
 const updateTaskInput = z.object({
   id: z.string().min(1),
+  assigneeId: z.string().min(1).nullable().optional(),
   title: z.string().trim().min(2).max(180).optional(),
   description: z.string().trim().max(4000).nullable().optional(),
   status: taskStatusSchema.optional(),
@@ -52,10 +40,7 @@ export const listOrganizationTasks = createServerFn({
     where: {
       organizationId: tenant.organizationId,
     },
-    orderBy: [
-      { dueAt: "asc" },
-      { createdAt: "desc" },
-    ],
+    orderBy: [{ dueAt: "asc" }, { createdAt: "desc" }],
     select: {
       id: true,
       eventId: true,
@@ -96,11 +81,7 @@ export const createOrganizationTask = createServerFn({
   .handler(async ({ data }) => {
     const tenant = await requireTenantContext();
 
-    requireOrganizationRole(tenant, [
-      "owner",
-      "admin",
-      "manager",
-    ]);
+    requireOrganizationRole(tenant, ["owner", "admin", "manager"]);
 
     const event = await getPrisma().event.findFirst({
       where: {
@@ -113,28 +94,51 @@ export const createOrganizationTask = createServerFn({
     });
 
     if (!event) {
-      throw new Error(
-        "Selected event was not found in this organization.",
-      );
+      throw new Error("Selected event was not found in this organization.");
     }
 
-    const task = await getPrisma().task.create({
-      data: {
-        organizationId: tenant.organizationId,
-        eventId: event.id,
-        title: data.title,
-        description: data.description ?? null,
-        status: data.status,
-        priority: data.priority,
-        dueAt: data.dueAt ?? null,
-        createdById: tenant.userId,
-      },
-      select: {
-        id: true,
-      },
-    });
+    return getPrisma().$transaction(async (tx) => {
+      if (
+        data.assigneeId &&
+        !(await tx.member.findUnique({
+          where: {
+            organizationId_userId: {
+              organizationId: tenant.organizationId,
+              userId: data.assigneeId,
+            },
+          },
+        }))
+      )
+        throw new Error("Assignee must belong to this workspace.");
+      const task = await tx.task.create({
+        data: {
+          organizationId: tenant.organizationId,
+          eventId: event.id,
+          title: data.title,
+          description: data.description ?? null,
+          status: data.status,
+          priority: data.priority,
+          dueAt: data.dueAt ?? null,
+          createdById: tenant.userId,
+          assigneeId: data.assigneeId ?? null,
+          completedAt: data.status === "DONE" ? new Date() : null,
+        },
+        select: {
+          id: true,
+        },
+      });
 
-    return { id: task.id };
+      await tx.auditLog.create({
+        data: {
+          organizationId: tenant.organizationId,
+          actorId: tenant.userId,
+          action: "task.created",
+          entityType: "Task",
+          entityId: task.id,
+        },
+      });
+      return { id: task.id };
+    });
   });
 
 export const updateOrganizationTask = createServerFn({
@@ -144,64 +148,80 @@ export const updateOrganizationTask = createServerFn({
   .handler(async ({ data }) => {
     const tenant = await requireTenantContext();
 
-    requireOrganizationRole(tenant, [
-      "owner",
-      "admin",
-      "manager",
-    ]);
+    requireOrganizationRole(tenant, ["owner", "admin", "manager"]);
 
-    const existing = await getPrisma().task.findFirst({
-      where: {
-        id: data.id,
-        organizationId: tenant.organizationId,
+    return getPrisma().$transaction(
+      async (tx) => {
+        if (
+          data.assigneeId &&
+          !(await tx.member.findUnique({
+            where: {
+              organizationId_userId: {
+                organizationId: tenant.organizationId,
+                userId: data.assigneeId,
+              },
+            },
+          }))
+        )
+          throw new Error("Assignee must belong to this workspace.");
+        const existing = await tx.task.findFirst({
+          where: {
+            id: data.id,
+            organizationId: tenant.organizationId,
+          },
+          select: { id: true, status: true, completedAt: true },
+        });
+
+        if (!existing) {
+          throw new Error("Task not found.");
+        }
+
+        const { id, ...changes } = data;
+
+        const completionUpdate =
+          changes.status === undefined
+            ? {}
+            : {
+                completedAt:
+                  changes.status === "DONE" ? (existing.completedAt ?? new Date()) : null,
+              };
+
+        const updated = await tx.task.updateMany({
+          where: { id: existing.id, organizationId: tenant.organizationId },
+          data: {
+            ...(changes.title !== undefined && {
+              title: changes.title,
+            }),
+            ...(changes.description !== undefined && {
+              description: changes.description,
+            }),
+            ...(changes.status !== undefined && {
+              status: changes.status,
+            }),
+            ...(changes.priority !== undefined && {
+              priority: changes.priority,
+            }),
+            ...(changes.dueAt !== undefined && {
+              dueAt: changes.dueAt,
+            }),
+            ...(changes.assigneeId !== undefined && { assigneeId: changes.assigneeId }),
+            ...completionUpdate,
+          },
+        });
+        if (!updated.count) throw new Error("Task not found.");
+        await tx.auditLog.create({
+          data: {
+            organizationId: tenant.organizationId,
+            actorId: tenant.userId,
+            action: "task.updated",
+            entityType: "Task",
+            entityId: existing.id,
+          },
+        });
+        return { id: existing.id };
       },
-      select: {
-        id: true,
-      },
-    });
-
-    if (!existing) {
-      throw new Error("Task not found.");
-    }
-
-    const { id, ...changes } = data;
-
-    const completionUpdate =
-      changes.status === undefined
-        ? {}
-        : {
-            completedAt:
-              changes.status === "DONE" ? new Date() : null,
-          };
-
-    const updated = await getPrisma().task.update({
-      where: {
-        id: existing.id,
-      },
-      data: {
-        ...(changes.title !== undefined && {
-          title: changes.title,
-        }),
-        ...(changes.description !== undefined && {
-          description: changes.description,
-        }),
-        ...(changes.status !== undefined && {
-          status: changes.status,
-        }),
-        ...(changes.priority !== undefined && {
-          priority: changes.priority,
-        }),
-        ...(changes.dueAt !== undefined && {
-          dueAt: changes.dueAt,
-        }),
-        ...completionUpdate,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    return { id: updated.id };
+      { isolationLevel: "Serializable" },
+    );
   });
 
 export const deleteOrganizationTask = createServerFn({
@@ -211,22 +231,39 @@ export const deleteOrganizationTask = createServerFn({
   .handler(async ({ data }) => {
     const tenant = await requireTenantContext();
 
-    requireOrganizationRole(tenant, [
-      "owner",
-      "admin",
-      "manager",
-    ]);
+    requireOrganizationRole(tenant, ["owner", "admin", "manager"]);
 
-    const result = await getPrisma().task.deleteMany({
-      where: {
-        id: data.id,
-        organizationId: tenant.organizationId,
-      },
+    return getPrisma().$transaction(async (tx) => {
+      const result = await tx.task.deleteMany({
+        where: {
+          id: data.id,
+          organizationId: tenant.organizationId,
+        },
+      });
+
+      if (result.count === 0) {
+        throw new Error("Task not found.");
+      }
+
+      await tx.auditLog.create({
+        data: {
+          organizationId: tenant.organizationId,
+          actorId: tenant.userId,
+          action: "task.deleted",
+          entityType: "Task",
+          entityId: data.id,
+        },
+      });
+      return { success: true };
     });
-
-    if (result.count === 0) {
-      throw new Error("Task not found.");
-    }
-
-    return { success: true };
   });
+
+export const listTaskAssignees = createServerFn({ method: "GET" }).handler(async () => {
+  const t = await requireTenantContext();
+  const rows = await getPrisma().member.findMany({
+    where: { organizationId: t.organizationId, user: { disabledAt: null } },
+    select: { user: { select: { id: true, name: true } } },
+    take: 250,
+  });
+  return rows.map((r) => r.user);
+});

@@ -1,7 +1,8 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { workspaceQueryKeys } from "@/lib/workspace-query-keys";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { ElementType, ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import {
   ShieldCheck,
   CalendarDays,
@@ -31,14 +32,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import {
-  modules,
-  events,
-  tasks,
-  vendors,
-  budgetSeries,
-  moduleDescriptions,
-} from "./data";
+import { modules, events, tasks, vendors, budgetSeries, moduleDescriptions } from "./data";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -59,43 +53,65 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
-import { EventCoverImage } from "./event-cover-image";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  createOrganizationEvent,
-  listOrganizationEvents,
-} from "@/lib/events.functions";
-import { getOrganizationOverview } from "@/lib/overview.functions";
-import type { CurrentUserContext } from "@/lib/auth.functions";
-import { workspaceQueryKeys } from "@/lib/workspace-query-keys";
 
-const LazyModuleWorkspace = lazy(() =>
-  import("./modules/module-workspace").then((loaded) => ({
-    default: loaded.ModuleWorkspace,
-  })),
+import { EventCoverImage } from "./event-cover-image";
+
+import { moduleResources } from "@/lib/records.config";
+import type { CurrentUserContext } from "@/lib/auth.functions";
+import { createOrganizationEvent, listOrganizationEvents } from "@/lib/events.functions";
+import { getOrganizationOverview } from "@/lib/overview.functions";
+
+const ModuleWorkspace = lazy(() =>
+  import("./modules/module-workspace").then((m) => ({ default: m.ModuleWorkspace })),
 );
-const LazyAdminPage = lazy(() =>
-  import("./admin/admin-page").then((loaded) => ({
-    default: loaded.AdminPage,
-  })),
+const RealAdmin = lazy(() => import("./admin/real-admin").then((m) => ({ default: m.RealAdmin })));
+const RecordsWorkspace = lazy(() =>
+  import("./modules/records-workspace").then((m) => ({ default: m.RecordsWorkspace })),
 );
+const SettingsWorkspace = lazy(() =>
+  import("./modules/project-pages").then((m) => ({ default: m.SettingsWorkspace })),
+);
+const DocumentsWorkspace = lazy(() =>
+  import("./modules/project-pages").then((m) => ({ default: m.DocumentsWorkspace })),
+);
+const AnalyticsWorkspace = lazy(() =>
+  import("./modules/project-pages").then((m) => ({ default: m.AnalyticsWorkspace })),
+);
+
+function WorkspaceSectionSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading workspace section"
+      aria-busy="true"
+      className="space-y-5"
+    >
+      <Skeleton className="h-9 w-56" />
+      <Skeleton className="h-4 w-2/3 max-w-xl" />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-24 rounded-xl" />
+      </div>
+      <Skeleton className="h-64 rounded-xl" />
+    </div>
+  );
+}
 
 export function AppShell({
   module = "overview",
   admin = false,
-  currentUser,
-  organizationId,
+  user,
 }: {
   module?: string;
   admin?: boolean;
-  currentUser?: Pick<CurrentUserContext, "id" | "name" | "email">;
-  organizationId?: string;
+  user: CurrentUserContext;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [org, setOrg] = useState("Ahmedabad Cultural Collective");
+  const orgId = user.activeOrganizationId ?? "";
 
   const current = admin
     ? { label: "Platform Overview", slug: "admin", icon: ShieldCheck }
@@ -112,8 +128,7 @@ export function AppShell({
         setCollapsed={setCollapsed}
         mobileOpen={mobileOpen}
         setMobileOpen={setMobileOpen}
-        org={org}
-        setOrg={setOrg}
+        user={user}
       />
 
       <div
@@ -123,57 +138,52 @@ export function AppShell({
       >
         <Topbar
           title={title}
-          currentUser={currentUser}
+          user={user}
           search={search}
           setSearch={setSearch}
           setMobileOpen={setMobileOpen}
           notificationsOpen={notificationsOpen}
           setNotificationsOpen={setNotificationsOpen}
         />
-        <main className="mx-auto w-full max-w-[1540px] px-4 pb-12 pt-7 md:px-8 md:pt-9">
-          {admin ? (
-            <Suspense fallback={<WorkspaceSectionSkeleton />}>
-              <LazyAdminPage search={search} />
-            </Suspense>
-          ) : module === "overview" ? (
-            <Overview
-              search={search}
-              organizationId={organizationId ?? ""}
-              userId={currentUser?.id ?? ""}
-            />
-          ) : module === "events" ? (
-            <EventsPage
-              search={search}
-              organizationId={organizationId ?? ""}
-              userId={currentUser?.id ?? ""}
-            />
-          ) : (
-            <Suspense fallback={<WorkspaceSectionSkeleton />}>
-              <LazyModuleWorkspace
+        <main
+          key={JSON.stringify([user.id, orgId, module])}
+          className="mx-auto w-full max-w-[1540px] px-4 pb-12 pt-7 md:px-8 md:pt-9"
+        >
+          <Suspense fallback={<WorkspaceSectionSkeleton />}>
+            {admin ? (
+              <RealAdmin search={search} userId={user.id} />
+            ) : module === "overview" ? (
+              <Overview search={search} organizationId={orgId} userId={user.id} />
+            ) : module === "planning" ? (
+              <ModuleWorkspace
                 module={module}
                 search={search}
-                organizationId={organizationId ?? ""}
-                userId={currentUser?.id ?? ""}
+                organizationId={orgId}
+                userId={user.id}
               />
-            </Suspense>
-          )}
+            ) : module === "settings" ? (
+              <SettingsWorkspace user={user} />
+            ) : module === "documents" ? (
+              <DocumentsWorkspace organizationId={orgId} userId={user.id} />
+            ) : module === "analytics" || module === "intelligence" ? (
+              <AnalyticsWorkspace
+                organizationId={orgId}
+                userId={user.id}
+                intelligence={module === "intelligence"}
+              />
+            ) : moduleResources[module] ? (
+              <RecordsWorkspace
+                module={module}
+                search={search}
+                organizationId={orgId}
+                userId={user.id}
+              />
+            ) : (
+              <p>Module not found.</p>
+            )}
+          </Suspense>
         </main>
       </div>
-    </div>
-  );
-}
-
-function WorkspaceSectionSkeleton() {
-  return (
-    <div role="status" aria-label="Loading workspace section" aria-busy="true" className="space-y-5">
-      <Skeleton className="h-9 w-56" />
-      <Skeleton className="h-4 w-2/3 max-w-xl" />
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Skeleton className="h-24 rounded-xl" />
-        <Skeleton className="h-24 rounded-xl" />
-        <Skeleton className="h-24 rounded-xl" />
-      </div>
-      <Skeleton className="h-64 rounded-xl" />
     </div>
   );
 }
@@ -197,9 +207,7 @@ function PageHeading({
             {eyebrow}
           </p>
         )}
-        <h1 className="text-[26px] font-semibold tracking-[-0.6px] md:text-[30px]">
-          {title}
-        </h1>
+        <h1 className="text-[26px] font-semibold tracking-[-0.6px] md:text-[30px]">{title}</h1>
         {description && (
           <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">
             {description}
@@ -228,7 +236,9 @@ function Stat({
     <div className="group rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_12px_rgba(38,32,24,0.035)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(38,32,24,0.07)]">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
-        <span className={`grid h-8 w-8 place-items-center rounded-lg ${tone === "accent" ? "bg-primary/10 text-primary" : "bg-secondary text-muted-foreground"}`}>
+        <span
+          className={`grid h-8 w-8 place-items-center rounded-lg ${tone === "accent" ? "bg-primary/10 text-primary" : "bg-secondary text-muted-foreground"}`}
+        >
           <Icon className="h-4 w-4" />
         </span>
       </div>
@@ -240,13 +250,7 @@ function Stat({
   );
 }
 
-function SectionTitle({
-  children,
-  action,
-}: {
-  children: ReactNode;
-  action?: ReactNode;
-}) {
+function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-4 flex items-center justify-between gap-4">
       <h2 className="text-[14px] font-semibold">{children}</h2>
@@ -296,21 +300,22 @@ function Overview({
   organizationId: string;
   userId: string;
 }) {
-  const loadOverviewFn = useServerFn(getOrganizationOverview);
+  const queryClient = useQueryClient();
   const overviewQuery = useQuery({
     queryKey: workspaceQueryKeys.overview(organizationId, userId),
-    queryFn: () => loadOverviewFn(),
+    queryFn: () => getOrganizationOverview(),
+    enabled: Boolean(organizationId && userId),
     staleTime: 30_000,
   });
   const overview = overviewQuery.data ?? null;
-  const loading = overviewQuery.isLoading;
-  const loadError = overviewQuery.isError && !overviewQuery.data
+  const loading = overviewQuery.isPending;
+  const loadError = overviewQuery.isError
     ? overviewQuery.error instanceof Error
       ? overviewQuery.error.message
       : "Could not load workspace overview."
     : null;
   const loadOverview = async () => {
-    await overviewQuery.refetch();
+    await queryClient.invalidateQueries({ queryKey: workspaceQueryKeys.tenant(organizationId) });
   };
 
   const metrics = overview?.metrics;
@@ -350,23 +355,29 @@ function Overview({
             Every detail, moving in the right direction.
           </h1>
           <p className="mt-3 max-w-lg text-[13px] leading-relaxed text-white/65">
-            Your event portfolio at a glance. See what is approaching, what is progressing, and what needs your attention.
+            Your event portfolio at a glance. See what is approaching, what is progressing, and what
+            needs your attention.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <NewEventDialog
-              organizationId={organizationId}
-              userId={userId}
-              onCreated={loadOverview}
-            />
+            <NewEventDialog onCreated={loadOverview} />
             <span className="text-[10px] text-white/45">
               {loading ? "Loading live workspace data…" : "Live organization data"}
             </span>
           </div>
         </div>
         <div className="mt-8 grid max-w-xl grid-cols-3 gap-3 border-t border-white/15 pt-5 md:mt-0 md:absolute md:bottom-8 md:right-8 md:w-[310px] md:border-l md:border-t-0 md:pl-6">
-          <div><p className="text-[10px] text-white/50">Upcoming</p><p className="mt-1 text-2xl font-semibold">{metrics?.upcomingEvents ?? "—"}</p></div>
-          <div><p className="text-[10px] text-white/50">Active tasks</p><p className="mt-1 text-2xl font-semibold">{metrics?.activeTasks ?? "—"}</p></div>
-          <div><p className="text-[10px] text-white/50">Approvals</p><p className="mt-1 text-2xl font-semibold">{metrics?.pendingApprovals ?? "—"}</p></div>
+          <div>
+            <p className="text-[10px] text-white/50">Upcoming</p>
+            <p className="mt-1 text-2xl font-semibold">{metrics?.upcomingEvents ?? "—"}</p>
+          </div>
+          <div>
+            <p className="text-[10px] text-white/50">Active tasks</p>
+            <p className="mt-1 text-2xl font-semibold">{metrics?.activeTasks ?? "—"}</p>
+          </div>
+          <div>
+            <p className="text-[10px] text-white/50">Approvals</p>
+            <p className="mt-1 text-2xl font-semibold">{metrics?.pendingApprovals ?? "—"}</p>
+          </div>
         </div>
       </section>
 
@@ -374,89 +385,261 @@ function Overview({
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
           <p className="font-semibold">Could not load live overview data</p>
           <p className="mt-1 text-muted-foreground">{loadError}</p>
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => void overviewQuery.refetch()}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            onClick={() => void overviewQuery.refetch()}
+          >
             Retry
           </Button>
         </div>
       )}
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        <Stat label="Total events" value={loading ? "—" : String(metrics?.totalEvents ?? 0)} delta="In this workspace" icon={CalendarDays} />
-        <Stat label="Upcoming" value={loading ? "—" : String(metrics?.upcomingEvents ?? 0)} delta="Scheduled ahead" icon={CalendarDays} tone="accent" />
-        <Stat label="Active tasks" value={loading ? "—" : String(metrics?.activeTasks ?? 0)} delta="Not yet completed" icon={ClipboardList} />
-        <Stat label="Total budget" value={loading ? "—" : formatCompactINR(metrics?.totalBudget ?? 0)} delta="Across all events" icon={Wallet} />
-        <Stat label="Actual expenses" value={loading ? "—" : formatCompactINR(metrics?.actualExpenses ?? 0)} delta={`${(metrics?.budgetUtilization ?? 0).toFixed(1)}% of event budget`} icon={Wallet} tone="accent" />
-        <Stat label="Approvals" value={loading ? "—" : String(metrics?.pendingApprovals ?? 0)} delta="Submitted expenses" icon={Activity} />
+        <Stat
+          label="Total events"
+          value={loading ? "—" : String(metrics?.totalEvents ?? 0)}
+          delta="In this workspace"
+          icon={CalendarDays}
+        />
+        <Stat
+          label="Upcoming"
+          value={loading ? "—" : String(metrics?.upcomingEvents ?? 0)}
+          delta="Scheduled ahead"
+          icon={CalendarDays}
+          tone="accent"
+        />
+        <Stat
+          label="Active tasks"
+          value={loading ? "—" : String(metrics?.activeTasks ?? 0)}
+          delta="Not yet completed"
+          icon={ClipboardList}
+        />
+        <Stat
+          label="Total budget"
+          value={loading ? "—" : formatCompactINR(metrics?.totalBudget ?? 0)}
+          delta="Across all events"
+          icon={Wallet}
+        />
+        <Stat
+          label="Actual expenses"
+          value={loading ? "—" : formatCompactINR(metrics?.actualExpenses ?? 0)}
+          delta={`${(metrics?.budgetUtilization ?? 0).toFixed(1)}% of event budget`}
+          icon={Wallet}
+          tone="accent"
+        />
+        <Stat
+          label="Approvals"
+          value={loading ? "—" : String(metrics?.pendingApprovals ?? 0)}
+          delta="Submitted expenses"
+          icon={Activity}
+        />
       </section>
 
       <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1.65fr)_minmax(310px,0.85fr)]">
         <div className="min-w-0 space-y-7">
           <section>
-            <SectionTitle action={<Link to="/app/$module" params={{ module: "events" }} className="text-xs font-semibold text-primary hover:underline">All events ↗</Link>}>
+            <SectionTitle
+              action={
+                <Link
+                  to="/app/$module"
+                  params={{ module: "events" }}
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  All events ↗
+                </Link>
+              }
+            >
               Upcoming events
             </SectionTitle>
             {loading ? (
-              <div className="rounded-xl border border-dashed border-border bg-card px-4 py-10 text-center text-xs text-muted-foreground">Loading upcoming events…</div>
+              <div className="rounded-xl border border-dashed border-border bg-card px-4 py-10 text-center text-xs text-muted-foreground">
+                Loading upcoming events…
+              </div>
             ) : filteredEvents.length ? (
               <div className="grid gap-4 sm:grid-cols-2">
                 {filteredEvents.map((event, index) => (
-                  <article key={event.id} className="group overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_12px_rgba(38,32,24,0.035)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(38,32,24,0.08)]">
+                  <article
+                    key={event.id}
+                    className="group overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_2px_12px_rgba(38,32,24,0.035)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(38,32,24,0.08)]"
+                  >
                     <div className="relative h-36 overflow-hidden bg-secondary">
-                      <EventCoverImage src={getEventCoverImage(event)} alt={`${event.name} — ${event.type} event in India`} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" loading={index < 2 ? "eager" : "lazy"} />
+                      <EventCoverImage
+                        src={getEventCoverImage(event)}
+                        alt={`${event.name} — ${event.type} event in India`}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                        loading={index < 2 ? "eager" : "lazy"}
+                      />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/5" />
-                      <div className="absolute bottom-3 left-3"><span className="rounded-md border border-white/25 bg-black/25 px-2 py-1 text-[10px] font-medium text-white backdrop-blur-sm">{event.type}</span></div>
-                      <div className="absolute right-3 top-3"><StatusBadge status={event.status} /></div>
+                      <div className="absolute bottom-3 left-3">
+                        <span className="rounded-md border border-white/25 bg-black/25 px-2 py-1 text-[10px] font-medium text-white backdrop-blur-sm">
+                          {event.type}
+                        </span>
+                      </div>
+                      <div className="absolute right-3 top-3">
+                        <StatusBadge status={event.status} />
+                      </div>
                     </div>
                     <div className="p-4">
-                      <h3 className="truncate text-[14px] font-semibold tracking-[-0.2px]">{event.name}</h3>
+                      <h3 className="truncate text-[14px] font-semibold tracking-[-0.2px]">
+                        {event.name}
+                      </h3>
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
-                        <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3 w-3" />{event.date}</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <CalendarDays className="h-3 w-3" />
+                          {event.date}
+                        </span>
                         <span className="truncate">{event.venue}</span>
                       </div>
                       <div className="mt-4 flex items-center gap-3">
                         <Progress value={event.progress} className="h-1.5 flex-1" />
-                        <span className="text-[10px] font-semibold tabular-nums text-muted-foreground">{event.progress}%</span>
+                        <span className="text-[10px] font-semibold tabular-nums text-muted-foreground">
+                          {event.progress}%
+                        </span>
                       </div>
                     </div>
                   </article>
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-border bg-card px-4 py-10 text-center text-xs text-muted-foreground">No upcoming events match your search.</div>
+              <div className="rounded-xl border border-dashed border-border bg-card px-4 py-10 text-center text-xs text-muted-foreground">
+                No upcoming events match your search.
+              </div>
             )}
           </section>
 
           <section className="grid gap-5 lg:grid-cols-2">
             <div className="rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_12px_rgba(38,32,24,0.035)]">
               <SectionTitle>Budget utilization · last 6 months · ₹ lakh</SectionTitle>
-              <div className="mb-2 flex items-baseline gap-2"><strong className="text-[27px] font-semibold tracking-[-0.8px]">{loading ? "—" : `${(metrics?.budgetUtilization ?? 0).toFixed(1)}%`}</strong><span className="text-[10px] text-muted-foreground">paid expenses against event budgets</span></div>
+              <div className="mb-2 flex items-baseline gap-2">
+                <strong className="text-[27px] font-semibold tracking-[-0.8px]">
+                  {loading ? "—" : `${(metrics?.budgetUtilization ?? 0).toFixed(1)}%`}
+                </strong>
+                <span className="text-[10px] text-muted-foreground">
+                  paid expenses against event budgets
+                </span>
+              </div>
               <div className="h-[190px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={chartData} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}>
-                    <defs><linearGradient id="planned-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-chart-3)" stopOpacity={0.2} /><stop offset="100%" stopColor="var(--color-chart-3)" stopOpacity={0} /></linearGradient></defs>
+                    <defs>
+                      <linearGradient id="planned-fill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--color-chart-3)" stopOpacity={0.2} />
+                        <stop offset="100%" stopColor="var(--color-chart-3)" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
                     <CartesianGrid stroke="var(--color-border)" vertical={false} />
-                    <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                    <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 9, fill: "var(--color-muted-foreground)" }} />
-                    <Tooltip contentStyle={{ background: "var(--color-popover)", border: "1px solid var(--color-border)", borderRadius: 9, fontSize: 11 }} />
-                    <Area type="monotone" dataKey="planned" name="Planned" stroke="var(--color-chart-3)" fill="url(#planned-fill)" strokeWidth={1.8} />
-                    <Area type="monotone" dataKey="actual" name="Paid" stroke="var(--color-primary)" fill="transparent" strokeWidth={2.2} />
+                    <XAxis
+                      dataKey="month"
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
+                    />
+                    <YAxis
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fontSize: 9, fill: "var(--color-muted-foreground)" }}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        background: "var(--color-popover)",
+                        border: "1px solid var(--color-border)",
+                        borderRadius: 9,
+                        fontSize: 11,
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="planned"
+                      name="Planned"
+                      stroke="var(--color-chart-3)"
+                      fill="url(#planned-fill)"
+                      strokeWidth={1.8}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="actual"
+                      name="Paid"
+                      stroke="var(--color-primary)"
+                      fill="transparent"
+                      strokeWidth={2.2}
+                    />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
-              <div className="mt-2 flex gap-4 text-[10px] text-muted-foreground"><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-chart-3" />Planned event budgets</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-primary" />Paid expenses</span></div>
+              <div className="mt-2 flex gap-4 text-[10px] text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <i className="h-2 w-2 rounded-full bg-chart-3" />
+                  Planned event budgets
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <i className="h-2 w-2 rounded-full bg-primary" />
+                  Paid expenses
+                </span>
+              </div>
             </div>
 
             <div className="rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_12px_rgba(38,32,24,0.035)]">
               <SectionTitle>Task completion</SectionTitle>
-              <div className="flex items-end justify-between"><div><strong className="text-[27px] font-semibold tracking-[-0.8px]">{loading ? "—" : `${completionRate}%`}</strong><p className="mt-0.5 text-[10px] text-muted-foreground">completed tasks</p></div><span className="text-[10px] text-muted-foreground">{metrics?.totalTasks ?? 0} total tasks</span></div>
+              <div className="flex items-end justify-between">
+                <div>
+                  <strong className="text-[27px] font-semibold tracking-[-0.8px]">
+                    {loading ? "—" : `${completionRate}%`}
+                  </strong>
+                  <p className="mt-0.5 text-[10px] text-muted-foreground">completed tasks</p>
+                </div>
+                <span className="text-[10px] text-muted-foreground">
+                  {metrics?.totalTasks ?? 0} total tasks
+                </span>
+              </div>
               <div className="mt-6 flex h-3 w-full overflow-hidden rounded-full bg-secondary">
-                <span className="bg-primary" style={{ width: `${metrics && metrics.totalTasks ? (metrics.doneTasks / metrics.totalTasks) * 100 : 0}%` }} />
-                <span className="bg-chart-2" style={{ width: `${metrics && metrics.totalTasks ? (metrics.inProgressTasks / metrics.totalTasks) * 100 : 0}%` }} />
-                <span className="bg-secondary" style={{ width: `${metrics && metrics.totalTasks ? (metrics.todoTasks / metrics.totalTasks) * 100 : 0}%` }} />
-                <span className="bg-chart-4" style={{ width: `${metrics && metrics.totalTasks ? (metrics.blockedTasks / metrics.totalTasks) * 100 : 0}%` }} />
+                <span
+                  className="bg-primary"
+                  style={{
+                    width: `${metrics && metrics.totalTasks ? (metrics.doneTasks / metrics.totalTasks) * 100 : 0}%`,
+                  }}
+                />
+                <span
+                  className="bg-chart-2"
+                  style={{
+                    width: `${metrics && metrics.totalTasks ? (metrics.inProgressTasks / metrics.totalTasks) * 100 : 0}%`,
+                  }}
+                />
+                <span
+                  className="bg-secondary"
+                  style={{
+                    width: `${metrics && metrics.totalTasks ? (metrics.todoTasks / metrics.totalTasks) * 100 : 0}%`,
+                  }}
+                />
+                <span
+                  className="bg-chart-4"
+                  style={{
+                    width: `${metrics && metrics.totalTasks ? (metrics.blockedTasks / metrics.totalTasks) * 100 : 0}%`,
+                  }}
+                />
               </div>
               <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-3 text-[10px]">
-                {[{ label: "Complete", count: metrics?.doneTasks ?? 0, color: "bg-primary" }, { label: "In progress", count: metrics?.inProgressTasks ?? 0, color: "bg-chart-2" }, { label: "To do", count: metrics?.todoTasks ?? 0, color: "bg-muted-foreground/30" }, { label: "Blocked", count: metrics?.blockedTasks ?? 0, color: "bg-chart-4" }].map((item) => <div key={item.label} className="flex items-center gap-2"><i className={`h-2 w-2 rounded-full ${item.color}`} /><span className="text-muted-foreground">{item.label}</span><b className="ml-auto">{loading ? "—" : item.count}</b></div>)}
+                {[
+                  { label: "Complete", count: metrics?.doneTasks ?? 0, color: "bg-primary" },
+                  {
+                    label: "In progress",
+                    count: metrics?.inProgressTasks ?? 0,
+                    color: "bg-chart-2",
+                  },
+                  {
+                    label: "To do",
+                    count: metrics?.todoTasks ?? 0,
+                    color: "bg-muted-foreground/30",
+                  },
+                  { label: "Blocked", count: metrics?.blockedTasks ?? 0, color: "bg-chart-4" },
+                ].map((item) => (
+                  <div key={item.label} className="flex items-center gap-2">
+                    <i className={`h-2 w-2 rounded-full ${item.color}`} />
+                    <span className="text-muted-foreground">{item.label}</span>
+                    <b className="ml-auto">{loading ? "—" : item.count}</b>
+                  </div>
+                ))}
               </div>
             </div>
           </section>
@@ -471,9 +654,21 @@ function Overview({
               <div className="divide-y divide-border/70">
                 {filteredActivity.slice(0, 5).map((item) => (
                   <div key={item.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-secondary text-[10px] font-semibold">{item.who.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
-                    <div className="min-w-0 flex-1 text-[11px] leading-relaxed"><b>{item.who}</b> {item.action}<div className="truncate text-muted-foreground">{item.entity}</div></div>
-                    <span className="shrink-0 text-[9px] text-muted-foreground">{formatRelativeTime(item.time)}</span>
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-secondary text-[10px] font-semibold">
+                      {item.who
+                        .split(" ")
+                        .map((part) => part[0])
+                        .slice(0, 2)
+                        .join("")
+                        .toUpperCase()}
+                    </span>
+                    <div className="min-w-0 flex-1 text-[11px] leading-relaxed">
+                      <b>{item.who}</b> {item.action}
+                      <div className="truncate text-muted-foreground">{item.entity}</div>
+                    </div>
+                    <span className="shrink-0 text-[9px] text-muted-foreground">
+                      {formatRelativeTime(item.time)}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -483,16 +678,37 @@ function Overview({
           </section>
 
           <section className="rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_12px_rgba(38,32,24,0.035)]">
-            <SectionTitle action={<Link to="/app/$module" params={{ module: "planning" }} className="text-[10px] font-semibold text-primary hover:underline">Task list ↗</Link>}>Coming up</SectionTitle>
+            <SectionTitle
+              action={
+                <Link
+                  to="/app/$module"
+                  params={{ module: "planning" }}
+                  className="text-[10px] font-semibold text-primary hover:underline"
+                >
+                  Task list ↗
+                </Link>
+              }
+            >
+              Coming up
+            </SectionTitle>
             {loading ? (
               <p className="text-xs text-muted-foreground">Loading tasks…</p>
             ) : filteredTasks.length ? (
               <div className="space-y-3">
                 {filteredTasks.slice(0, 4).map((task) => (
                   <div key={task.id} className="flex gap-3">
-                    <span className={`mt-0.5 h-4 w-4 shrink-0 rounded border ${task.priority === "HIGH" || task.priority === "URGENT" ? "border-primary bg-primary/10" : "border-border"}`} />
-                    <div className="min-w-0 flex-1"><div className="text-[11px] font-medium leading-snug">{task.title}</div><div className="mt-1 truncate text-[10px] text-muted-foreground">{task.eventName} · {task.assigneeName}</div></div>
-                    <span className="shrink-0 text-[10px] text-muted-foreground">{task.dueAt ? formatEventDate(task.dueAt) : "No due date"}</span>
+                    <span
+                      className={`mt-0.5 h-4 w-4 shrink-0 rounded border ${task.priority === "HIGH" || task.priority === "URGENT" ? "border-primary bg-primary/10" : "border-border"}`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11px] font-medium leading-snug">{task.title}</div>
+                      <div className="mt-1 truncate text-[10px] text-muted-foreground">
+                        {task.eventName} · {task.assigneeName}
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-[10px] text-muted-foreground">
+                      {task.dueAt ? formatEventDate(task.dueAt) : "No due date"}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -502,15 +718,27 @@ function Overview({
           </section>
 
           <section className="rounded-xl border border-border/80 bg-card p-5 shadow-[0_2px_12px_rgba(38,32,24,0.035)] sm:col-span-2 2xl:col-span-1">
-            <SectionTitle>Needs attention <Badge variant="outline" className="ml-1 h-5 px-1.5 text-[9px]">{overview?.attentionItems.length ?? 0}</Badge></SectionTitle>
+            <SectionTitle>
+              Needs attention{" "}
+              <Badge variant="outline" className="ml-1 h-5 px-1.5 text-[9px]">
+                {overview?.attentionItems.length ?? 0}
+              </Badge>
+            </SectionTitle>
             {overview?.attentionItems.length ? (
               <div className="divide-y divide-border/70">
                 {overview.attentionItems.map((item) => (
-                  <AlertRow key={item.id} title={item.title} detail={item.detail} label={item.label} />
+                  <AlertRow
+                    key={item.id}
+                    title={item.title}
+                    detail={item.detail}
+                    label={item.label}
+                  />
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">{loading ? "Checking workspace…" : "No outstanding items need attention."}</p>
+              <p className="text-xs text-muted-foreground">
+                {loading ? "Checking workspace…" : "No outstanding items need attention."}
+              </p>
             )}
           </section>
         </aside>
@@ -519,15 +747,7 @@ function Overview({
   );
 }
 
-function AlertRow({
-  title,
-  detail,
-  label,
-}: {
-  title: string;
-  detail: string;
-  label: string;
-}) {
+function AlertRow({ title, detail, label }: { title: string; detail: string; label: string }) {
   return (
     <button
       className="flex w-full items-center gap-3 border-b border-border/70 py-3 text-left last:border-0"
@@ -538,13 +758,9 @@ function AlertRow({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[11px] font-medium">{title}</span>
-        <span className="block truncate text-[10px] text-muted-foreground">
-          {detail}
-        </span>
+        <span className="block truncate text-[10px] text-muted-foreground">{detail}</span>
       </span>
-      <span className="text-[10px] font-medium text-primary">
-        {label} →
-      </span>
+      <span className="text-[10px] font-medium text-primary">{label} →</span>
     </button>
   );
 }
@@ -574,31 +790,16 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function NewEventDialog({
-  organizationId,
-  userId,
   onCreated,
 }: {
-  organizationId?: string;
-  userId?: string;
   onCreated?: () => void | Promise<void>;
-}) {
+} = {}) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [type, setType] = useState("Conference");
   const [city, setCity] = useState("");
-  const createEventFn = useServerFn(createOrganizationEvent);
-  const queryClient = useQueryClient();
-  const eventQueryKey = organizationId && userId
-    ? workspaceQueryKeys.events(organizationId, userId)
-    : (["workspace"] as const);
-  const createMutation = useMutation({
-    mutationFn: createEventFn,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: eventQueryKey });
-    },
-  });
-  const saving = createMutation.isPending;
+  const [saving, setSaving] = useState(false);
 
   const resetForm = () => {
     setName("");
@@ -613,8 +814,9 @@ function NewEventDialog({
       return;
     }
 
+    setSaving(true);
     try {
-      await createMutation.mutateAsync({
+      await createOrganizationEvent({
         data: {
           name: name.trim(),
           eventType: type,
@@ -630,9 +832,9 @@ function NewEventDialog({
       setOpen(false);
     } catch (error) {
       console.error("Failed to create event:", error);
-      toast.error(
-        error instanceof Error ? error.message : "Could not create the event.",
-      );
+      toast.error(error instanceof Error ? error.message : "Could not create the event.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -672,11 +874,7 @@ function NewEventDialog({
 
           <label className="grid gap-1.5 text-xs font-medium">
             Event date
-            <Input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
 
           <label className="grid gap-1.5 text-xs font-medium">
@@ -686,17 +884,13 @@ function NewEventDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {[
-                  "Conference",
-                  "Gala dinner",
-                  "Festival",
-                  "Company meeting",
-                  "Partner forum",
-                ].map((item) => (
-                  <SelectItem value={item} key={item}>
-                    {item}
-                  </SelectItem>
-                ))}
+                {["Conference", "Gala dinner", "Festival", "Company meeting", "Partner forum"].map(
+                  (item) => (
+                    <SelectItem value={item} key={item}>
+                      {item}
+                    </SelectItem>
+                  ),
+                )}
               </SelectContent>
             </Select>
           </label>
@@ -738,7 +932,7 @@ type EventRecord = {
   progress: number;
 };
 
-function mapDatabaseEvent(event: DatabaseEvent): EventRecord {
+function mapDatabaseEvent(event: DatabaseEvent & { progress?: number }): EventRecord {
   const statusLabels: Record<string, string> = {
     DRAFT: "Draft",
     PLANNING: "In planning",
@@ -754,10 +948,12 @@ function mapDatabaseEvent(event: DatabaseEvent): EventRecord {
     type: event.eventType,
     coverImageKey: eventCoverKeyByType[event.eventType] ?? "default",
     date: formatEventDate(event.startAt),
-    venue: [event.venueName, event.city].filter((value): value is string => Boolean(value)).join(" · "),
+    venue: [event.venueName, event.city]
+      .filter((value): value is string => Boolean(value))
+      .join(" · "),
     status: statusLabels[event.status] ?? event.status,
     budget: event.budget === null ? "—" : formatINR(Number(event.budget)),
-    progress: event.status === "COMPLETED" ? 100 : 0,
+    progress: event.progress ?? (event.status === "COMPLETED" ? 100 : 0),
   };
 }
 
@@ -784,9 +980,7 @@ const eventCoverKeyByType: Record<string, string> = {
   "Partner forum": "exhibition",
 };
 
-function getEventCoverImage(
-  event: Pick<EventRecord, "type" | "coverImageKey">,
-): string {
+function getEventCoverImage(event: Pick<EventRecord, "type" | "coverImageKey">): string {
   const key = event.coverImageKey || eventCoverKeyByType[event.type] || "default";
   return eventCoverImages[key] ?? eventCoverImages["default"]!;
 }
@@ -817,47 +1011,11 @@ function formatINR(amount: number): string {
   }).format(amount);
 }
 
-function EventsPage({
-  search,
-  organizationId,
-  userId,
-}: {
-  search: string;
-  organizationId: string;
-  userId: string;
-}) {
-  const listEventsFn = useServerFn(listOrganizationEvents);
-  const createEventFn = useServerFn(createOrganizationEvent);
-  const queryClient = useQueryClient();
-  const eventsQuery = useQuery({
-    queryKey: workspaceQueryKeys.events(organizationId, userId),
-    queryFn: () => listEventsFn(),
-    staleTime: 30_000,
-  });
-  const eventItems = useMemo(
-    () => (eventsQuery.data ?? []).map(mapDatabaseEvent),
-    [eventsQuery.data],
-  );
-  const loading = eventsQuery.isLoading;
-  const loadError = eventsQuery.isError && !eventsQuery.data
-    ? eventsQuery.error instanceof Error
-      ? eventsQuery.error.message
-      : "Could not load events."
-    : null;
-  const createEventMutation = useMutation({
-    mutationFn: createEventFn,
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: workspaceQueryKeys.events(organizationId, userId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: workspaceQueryKeys.overview(organizationId, userId),
-        }),
-      ]);
-    },
-  });
-  const saving = createEventMutation.isPending;
+function EventsPage({ search }: { search: string }) {
+  const [eventItems, setEventItems] = useState<EventRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [view, setView] = useState<"Grid" | "List">("Grid");
   const [filter, setFilter] = useState("All");
   const [sort, setSort] = useState("Date: soonest");
@@ -869,6 +1027,24 @@ function EventsPage({
   const [venue, setVenue] = useState("");
   const [city, setCity] = useState("");
   const [budget, setBudget] = useState("");
+
+  const loadEvents = async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const records = await listOrganizationEvents();
+      setEventItems(records.map(mapDatabaseEvent));
+    } catch (error) {
+      console.error("Failed to load organization events:", error);
+      setLoadError(error instanceof Error ? error.message : "Could not load events.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadEvents();
+  }, []);
 
   const normalizedSearch = search.trim().toLowerCase();
   const filteredEvents = eventItems
@@ -882,14 +1058,15 @@ function EventsPage({
       if (sort === "Name: A–Z") return a.name.localeCompare(b.name);
       if (sort === "Progress: high to low") return b.progress - a.progress;
       if (sort === "Budget: high to low") {
-        return (parseBudgetAmount(b.budget) ?? 0) -
-          (parseBudgetAmount(a.budget) ?? 0);
+        return (parseBudgetAmount(b.budget) ?? 0) - (parseBudgetAmount(a.budget) ?? 0);
       }
       return new Date(a.date).getTime() - new Date(b.date).getTime();
     });
 
   const upcomingCount = eventItems.filter(
-    (event) => event.status !== "Completed" && new Date(event.date) >= new Date(new Date().setHours(0, 0, 0, 0)),
+    (event) =>
+      event.status !== "Completed" &&
+      new Date(event.date) >= new Date(new Date().setHours(0, 0, 0, 0)),
   ).length;
   const completedCount = eventItems.filter((event) => event.status === "Completed").length;
   const cancelledCount = eventItems.filter((event) => event.status === "Cancelled").length;
@@ -910,8 +1087,9 @@ function EventsPage({
       return;
     }
 
+    setSaving(true);
     try {
-      await createEventMutation.mutateAsync({
+      await createOrganizationEvent({
         data: {
           name: name.trim(),
           eventType: type,
@@ -924,6 +1102,7 @@ function EventsPage({
         },
       });
 
+      await loadEvents();
       setName("");
       setDate("");
       setType("Conference");
@@ -935,9 +1114,9 @@ function EventsPage({
       toast.success("Event saved to your organization workspace.");
     } catch (error) {
       console.error("Failed to create event:", error);
-      toast.error(
-        error instanceof Error ? error.message : "Could not create the event.",
-      );
+      toast.error(error instanceof Error ? error.message : "Could not create the event.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -956,15 +1135,35 @@ function EventsPage({
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: "Total events", value: eventItems.length, note: "In this workspace", icon: CalendarDays },
-          { label: "Upcoming", value: upcomingCount, note: "Scheduled ahead", icon: CalendarCheck2 },
-          { label: "Completed", value: completedCount, note: "Successfully delivered", icon: ClipboardList },
+          {
+            label: "Total events",
+            value: eventItems.length,
+            note: "In this workspace",
+            icon: CalendarDays,
+          },
+          {
+            label: "Upcoming",
+            value: upcomingCount,
+            note: "Scheduled ahead",
+            icon: CalendarCheck2,
+          },
+          {
+            label: "Completed",
+            value: completedCount,
+            note: "Successfully delivered",
+            icon: ClipboardList,
+          },
           { label: "Cancelled", value: cancelledCount, note: "Cancelled events", icon: Activity },
         ].map((item, index) => (
-          <div key={item.label} className="rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_12px_rgba(38,32,24,0.035)]">
+          <div
+            key={item.label}
+            className="rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_12px_rgba(38,32,24,0.035)]"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium text-muted-foreground">{item.label}</span>
-              <span className={`grid h-8 w-8 place-items-center rounded-lg ${index === 3 ? "bg-destructive/10 text-destructive" : "bg-secondary text-muted-foreground"}`}>
+              <span
+                className={`grid h-8 w-8 place-items-center rounded-lg ${index === 3 ? "bg-destructive/10 text-destructive" : "bg-secondary text-muted-foreground"}`}
+              >
                 <item.icon className="h-4 w-4" />
               </span>
             </div>
@@ -979,20 +1178,39 @@ function EventsPage({
           <div>
             <h2 className="text-sm font-semibold">Your event portfolio</h2>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              {filteredEvents.length} of {eventItems.length} events shown · Total planned budget {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(totalBudget)}
+              {filteredEvents.length} of {eventItems.length} events shown · Total planned budget{" "}
+              {new Intl.NumberFormat("en-IN", {
+                style: "currency",
+                currency: "INR",
+                maximumFractionDigits: 0,
+              }).format(totalBudget)}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={filter} onValueChange={setFilter}>
-              <SelectTrigger className="h-9 w-[145px] text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-9 w-[145px] text-xs">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                {["All", "Draft", "In planning", "Confirmed", "In progress", "Completed", "Cancelled"].map((status) => (
-                  <SelectItem key={status} value={status}>{status === "All" ? "All statuses" : status}</SelectItem>
+                {[
+                  "All",
+                  "Draft",
+                  "In planning",
+                  "Confirmed",
+                  "In progress",
+                  "Completed",
+                  "Cancelled",
+                ].map((status) => (
+                  <SelectItem key={status} value={status}>
+                    {status === "All" ? "All statuses" : status}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
             <Select value={sort} onValueChange={setSort}>
-              <SelectTrigger className="h-9 w-[165px] text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-9 w-[165px] text-xs">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="Date: soonest">Date: soonest</SelectItem>
                 <SelectItem value="Name: A–Z">Name: A–Z</SelectItem>
@@ -1002,8 +1220,14 @@ function EventsPage({
             </Select>
             <Tabs value={view} onValueChange={(value) => setView(value as "Grid" | "List")}>
               <TabsList className="h-9">
-                <TabsTrigger value="Grid" className="h-7 px-2.5"><LayoutGrid className="h-3.5 w-3.5" /><span className="sr-only">Grid view</span></TabsTrigger>
-                <TabsTrigger value="List" className="h-7 px-2.5"><ListIcon className="h-3.5 w-3.5" /><span className="sr-only">List view</span></TabsTrigger>
+                <TabsTrigger value="Grid" className="h-7 px-2.5">
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  <span className="sr-only">Grid view</span>
+                </TabsTrigger>
+                <TabsTrigger value="List" className="h-7 px-2.5">
+                  <ListIcon className="h-3.5 w-3.5" />
+                  <span className="sr-only">List view</span>
+                </TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
@@ -1017,7 +1241,7 @@ function EventsPage({
           <div className="mt-5 rounded-lg border border-dashed border-destructive/40 px-4 py-10 text-center">
             <p className="text-sm font-medium">Could not load events</p>
             <p className="mt-2 text-xs text-muted-foreground">{loadError}</p>
-            <Button variant="outline" size="sm" className="mt-4" onClick={() => void eventsQuery.refetch()}>
+            <Button variant="outline" size="sm" className="mt-4" onClick={() => void loadEvents()}>
               Retry
             </Button>
           </div>
@@ -1025,15 +1249,27 @@ function EventsPage({
           <div className="mt-5 rounded-lg border border-dashed border-border px-4 py-14 text-center">
             <Search className="mx-auto h-5 w-5 text-muted-foreground" />
             <p className="mt-3 text-sm font-medium">No events found</p>
-            <p className="mt-1 text-xs text-muted-foreground">Try another search term or change the status filter.</p>
-            <Button variant="outline" size="sm" className="mt-4" onClick={() => { setFilter("All"); }}>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Try another search term or change the status filter.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-4"
+              onClick={() => {
+                setFilter("All");
+              }}
+            >
               Clear status filter
             </Button>
           </div>
         ) : view === "Grid" ? (
           <div className="mt-5 grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             {filteredEvents.map((event, index) => (
-              <article key={event.id} className="group overflow-hidden rounded-xl border border-border/80 bg-background transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(38,32,24,0.08)]">
+              <article
+                key={event.id}
+                className="group overflow-hidden rounded-xl border border-border/80 bg-background transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(38,32,24,0.08)]"
+              >
                 <div className="relative h-40 overflow-hidden bg-secondary">
                   <EventCoverImage
                     src={getEventCoverImage(event)}
@@ -1042,25 +1278,42 @@ function EventsPage({
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/5" />
-                  <span className="absolute bottom-3 left-3 rounded-md border border-white/25 bg-black/30 px-2 py-1 text-[10px] font-medium text-white backdrop-blur-sm">{event.type}</span>
-                  <div className="absolute right-3 top-3"><StatusBadge status={event.status} /></div>
+                  <span className="absolute bottom-3 left-3 rounded-md border border-white/25 bg-black/30 px-2 py-1 text-[10px] font-medium text-white backdrop-blur-sm">
+                    {event.type}
+                  </span>
+                  <div className="absolute right-3 top-3">
+                    <StatusBadge status={event.status} />
+                  </div>
                 </div>
                 <div className="p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="truncate text-sm font-semibold">{event.name}</h3>
-                      <p className="mt-2 flex items-center gap-1.5 text-[10px] text-muted-foreground"><CalendarDays className="h-3 w-3 shrink-0" />{event.date}</p>
-                      <p className="mt-1 flex items-center gap-1.5 truncate text-[10px] text-muted-foreground"><MapPin className="h-3 w-3 shrink-0" />{event.venue}</p>
+                      <p className="mt-2 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                        <CalendarDays className="h-3 w-3 shrink-0" />
+                        {event.date}
+                      </p>
+                      <p className="mt-1 flex items-center gap-1.5 truncate text-[10px] text-muted-foreground">
+                        <MapPin className="h-3 w-3 shrink-0" />
+                        {event.venue}
+                      </p>
                     </div>
                     <p className="shrink-0 text-xs font-semibold">{event.budget}</p>
                   </div>
                   <div className="mt-4 flex items-center gap-3">
                     <Progress value={event.progress} className="h-1.5 flex-1" />
-                    <span className="text-[10px] font-semibold tabular-nums text-muted-foreground">{event.progress}%</span>
+                    <span className="text-[10px] font-semibold tabular-nums text-muted-foreground">
+                      {event.progress}%
+                    </span>
                   </div>
                   <div className="mt-4 flex items-center justify-between border-t border-border/70 pt-3">
                     <span className="text-[10px] text-muted-foreground">Planning progress</span>
-                    <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-[10px] text-primary" onClick={() => setSelectedEvent(event)}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 gap-1 px-2 text-[10px] text-primary"
+                      onClick={() => setSelectedEvent(event)}
+                    >
                       View details <ArrowUpRight className="h-3 w-3" />
                     </Button>
                   </div>
@@ -1072,18 +1325,46 @@ function EventsPage({
           <div className="mt-5 overflow-x-auto rounded-lg border border-border/70">
             <table className="w-full min-w-[760px] text-left">
               <thead className="bg-secondary/60">
-                <tr>{["Event", "Date", "Venue", "Budget", "Status", "Progress", ""].map((heading) => <th key={heading} className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{heading}</th>)}</tr>
+                <tr>
+                  {["Event", "Date", "Venue", "Budget", "Status", "Progress", ""].map((heading) => (
+                    <th
+                      key={heading}
+                      className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
+                    >
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
               </thead>
               <tbody>
                 {filteredEvents.map((event) => (
                   <tr key={event.id} className="border-t border-border/70 hover:bg-secondary/25">
-                    <td className="px-4 py-3"><p className="text-xs font-semibold">{event.name}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{event.type}</p></td>
+                    <td className="px-4 py-3">
+                      <p className="text-xs font-semibold">{event.name}</p>
+                      <p className="mt-0.5 text-[10px] text-muted-foreground">{event.type}</p>
+                    </td>
                     <td className="px-4 py-3 text-[11px] text-muted-foreground">{event.date}</td>
                     <td className="px-4 py-3 text-[11px] text-muted-foreground">{event.venue}</td>
                     <td className="px-4 py-3 text-[11px] font-medium">{event.budget}</td>
-                    <td className="px-4 py-3"><StatusBadge status={event.status} /></td>
-                    <td className="px-4 py-3"><div className="flex items-center gap-2"><Progress value={event.progress} className="h-1.5 w-16" /><span className="text-[10px] text-muted-foreground">{event.progress}%</span></div></td>
-                    <td className="px-4 py-3"><Button variant="ghost" size="sm" className="h-7 text-[10px]" onClick={() => setSelectedEvent(event)}>Details</Button></td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={event.status} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <Progress value={event.progress} className="h-1.5 w-16" />
+                        <span className="text-[10px] text-muted-foreground">{event.progress}%</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-[10px]"
+                        onClick={() => setSelectedEvent(event)}
+                      >
+                        Details
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1096,58 +1377,136 @@ function EventsPage({
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
             <DialogTitle>Create a new event</DialogTitle>
-            <DialogDescription>Event details are saved to your organization database.</DialogDescription>
+            <DialogDescription>
+              Event details are saved to your organization database.
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2 sm:grid-cols-2">
-            <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">Event name
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Annual leadership summit" />
+            <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">
+              Event name
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Annual leadership summit"
+              />
             </label>
-            <label className="grid gap-1.5 text-xs font-medium">Event date
+            <label className="grid gap-1.5 text-xs font-medium">
+              Event date
               <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </label>
-            <label className="grid gap-1.5 text-xs font-medium">Event type
+            <label className="grid gap-1.5 text-xs font-medium">
+              Event type
               <Select value={type} onValueChange={setType}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>{["Conference", "Gala dinner", "Public festival", "Company meeting", "Partner forum", "Exhibition", "Wedding", "Sports event"].map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[
+                    "Conference",
+                    "Gala dinner",
+                    "Public festival",
+                    "Company meeting",
+                    "Partner forum",
+                    "Exhibition",
+                    "Wedding",
+                    "Sports event",
+                  ].map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
               </Select>
             </label>
-            <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">Venue name (optional)
-              <Input value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. Riverfront Convention Centre" />
+            <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">
+              Venue name (optional)
+              <Input
+                value={venue}
+                onChange={(e) => setVenue(e.target.value)}
+                placeholder="e.g. Riverfront Convention Centre"
+              />
             </label>
-            <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">City
-              <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Ahmedabad" />
+            <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">
+              City
+              <Input
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="e.g. Ahmedabad"
+              />
             </label>
-            <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">Estimated budget
-              <Input value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 250000 or ₹2,50,000 (optional)" inputMode="decimal" />
+            <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">
+              Estimated budget
+              <Input
+                value={budget}
+                onChange={(e) => setBudget(e.target.value)}
+                placeholder="e.g. 250000 or ₹2,50,000 (optional)"
+                inputMode="decimal"
+              />
             </label>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={saving}>Cancel</Button>
-            <Button onClick={createEvent} disabled={saving}>{saving ? "Saving..." : "Create event"}</Button>
+            <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={createEvent} disabled={saving}>
+              {saving ? "Saving..." : "Create event"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={Boolean(selectedEvent)} onOpenChange={(open) => !open && setSelectedEvent(null)}>
+      <Dialog
+        open={Boolean(selectedEvent)}
+        onOpenChange={(open) => !open && setSelectedEvent(null)}
+      >
         <DialogContent className="sm:max-w-[520px]">
           {selectedEvent && (
             <>
               <div className="relative -mx-6 -mt-6 mb-2 h-44 overflow-hidden rounded-t-lg">
-                <EventCoverImage src={getEventCoverImage(selectedEvent)} alt={`${selectedEvent.name} — ${selectedEvent.type} event setting`} loading="eager" className="h-full w-full object-cover" />
+                <EventCoverImage
+                  src={getEventCoverImage(selectedEvent)}
+                  alt={`${selectedEvent.name} — ${selectedEvent.type} event setting`}
+                  loading="eager"
+                  className="h-full w-full object-cover"
+                />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-                <div className="absolute bottom-3 left-4"><span className="rounded bg-black/30 px-2 py-1 text-[10px] text-white">{selectedEvent.type}</span></div>
+                <div className="absolute bottom-3 left-4">
+                  <span className="rounded bg-black/30 px-2 py-1 text-[10px] text-white">
+                    {selectedEvent.type}
+                  </span>
+                </div>
               </div>
               <DialogHeader>
-                <div className="flex items-center justify-between gap-3"><DialogTitle>{selectedEvent.name}</DialogTitle><StatusBadge status={selectedEvent.status} /></div>
+                <div className="flex items-center justify-between gap-3">
+                  <DialogTitle>{selectedEvent.name}</DialogTitle>
+                  <StatusBadge status={selectedEvent.status} />
+                </div>
                 <DialogDescription>Event overview · Organization workspace</DialogDescription>
               </DialogHeader>
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-lg bg-secondary/60 p-3"><p className="text-[10px] text-muted-foreground">Event date</p><p className="mt-1 text-xs font-semibold">{selectedEvent.date}</p></div>
-                <div className="rounded-lg bg-secondary/60 p-3"><p className="text-[10px] text-muted-foreground">Estimated budget</p><p className="mt-1 text-xs font-semibold">{selectedEvent.budget}</p></div>
-                <div className="col-span-2 rounded-lg bg-secondary/60 p-3"><p className="text-[10px] text-muted-foreground">Venue</p><p className="mt-1 text-xs font-semibold">{selectedEvent.venue}</p></div>
-                <div className="col-span-2 rounded-lg bg-secondary/60 p-3"><div className="flex justify-between text-[10px]"><span className="text-muted-foreground">Planning progress</span><b>{selectedEvent.progress}%</b></div><Progress value={selectedEvent.progress} className="mt-2 h-2" /></div>
+                <div className="rounded-lg bg-secondary/60 p-3">
+                  <p className="text-[10px] text-muted-foreground">Event date</p>
+                  <p className="mt-1 text-xs font-semibold">{selectedEvent.date}</p>
+                </div>
+                <div className="rounded-lg bg-secondary/60 p-3">
+                  <p className="text-[10px] text-muted-foreground">Estimated budget</p>
+                  <p className="mt-1 text-xs font-semibold">{selectedEvent.budget}</p>
+                </div>
+                <div className="col-span-2 rounded-lg bg-secondary/60 p-3">
+                  <p className="text-[10px] text-muted-foreground">Venue</p>
+                  <p className="mt-1 text-xs font-semibold">{selectedEvent.venue}</p>
+                </div>
+                <div className="col-span-2 rounded-lg bg-secondary/60 p-3">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-muted-foreground">Planning progress</span>
+                    <b>{selectedEvent.progress}%</b>
+                  </div>
+                  <Progress value={selectedEvent.progress} className="mt-2 h-2" />
+                </div>
               </div>
-              <DialogFooter><Button onClick={() => setSelectedEvent(null)}>Close</Button></DialogFooter>
+              <DialogFooter>
+                <Button onClick={() => setSelectedEvent(null)}>Close</Button>
+              </DialogFooter>
             </>
           )}
         </DialogContent>
@@ -1156,19 +1515,10 @@ function EventsPage({
   );
 }
 
-
-function ModulePage({
-  module,
-  search,
-}: {
-  module: string;
-  search: string;
-}) {
+function ModulePage({ module, search }: { module: string; search: string }) {
   const [view, setView] = useState("List");
   const [filter, setFilter] = useState("All");
-  const [taskState, setTaskState] = useState(
-    tasks.map((task) => task.status),
-  );
+  const [taskState, setTaskState] = useState(tasks.map((task) => task.status));
 
   const current = modules.find((item) => item.slug === module);
 
@@ -1188,18 +1538,11 @@ function ModulePage({
       <Button
         className="h-9 gap-2 rounded-sm px-3 text-xs"
         onClick={() =>
-          toast.success(
-            `New ${current.label.toLowerCase().replace(/s₹/, "")} started`,
-          )
+          toast.success(`New ${current.label.toLowerCase().replace(/s₹/, "")} started`)
         }
       >
         <Plus className="h-4 w-4" />
-        New{" "}
-        {module === "planning"
-          ? "task"
-          : module === "vendors"
-            ? "vendor"
-            : "item"}
+        New {module === "planning" ? "task" : module === "vendors" ? "vendor" : "item"}
       </Button>
     );
 
@@ -1208,9 +1551,7 @@ function ModulePage({
       <PageHeading
         eyebrow="Utsav · Operations"
         title={current.label}
-        description={
-          moduleDescriptions[module] ?? "Keep the moving parts connected."
-        }
+        description={moduleDescriptions[module] ?? "Keep the moving parts connected."}
         action={headingAction}
       />
 
@@ -1237,22 +1578,13 @@ function ModulePage({
                   ))}
                 </SelectContent>
               </Select>
-              <span className="text-[11px] text-muted-foreground">
-                {events.length} events
-              </span>
+              <span className="text-[11px] text-muted-foreground">{events.length} events</span>
             </div>
           </div>
 
           {view === "List" ? (
             <DataTable
-              headers={[
-                "Event",
-                "Category",
-                "Date",
-                "Venue",
-                "Status",
-                "Budget",
-              ]}
+              headers={["Event", "Category", "Date", "Venue", "Status", "Budget"]}
               rows={events
                 .filter(
                   (event) =>
@@ -1281,37 +1613,21 @@ function ModulePage({
                       .includes(search.toLowerCase()),
                 )
                 .map((event, index) => (
-                  <div
-                    key={event.name}
-                    className="overflow-hidden border border-border"
-                  >
-                    <div
-                      className={`h-2 ${
-                        index % 2 ? "bg-chart-2" : "bg-primary"
-                      }`}
-                    />
+                  <div key={event.name} className="overflow-hidden border border-border">
+                    <div className={`h-2 ${index % 2 ? "bg-chart-2" : "bg-primary"}`} />
                     <div className="p-4">
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="text-sm font-semibold">{event.name}</p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {event.type}
-                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">{event.type}</p>
                         </div>
                         <StatusBadge status={event.status} />
                       </div>
                       <p className="mt-5 text-xs">{event.date}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {event.venue}
-                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">{event.venue}</p>
                       <div className="mt-5 flex items-center gap-2">
-                        <Progress
-                          value={event.progress}
-                          className="h-1.5 flex-1"
-                        />
-                        <span className="text-[10px] text-muted-foreground">
-                          {event.progress}%
-                        </span>
+                        <Progress value={event.progress} className="h-1.5 flex-1" />
+                        <span className="text-[10px] text-muted-foreground">{event.progress}%</span>
                       </div>
                     </div>
                   </div>
@@ -1383,9 +1699,7 @@ function ModulePage({
                             className="w-full border border-border bg-card p-3 text-left hover:border-primary/60"
                           >
                             <p className="text-xs font-medium">{task.title}</p>
-                            <p className="mt-1.5 text-[10px] text-muted-foreground">
-                              {task.event}
-                            </p>
+                            <p className="mt-1.5 text-[10px] text-muted-foreground">{task.event}</p>
                             <div className="mt-3 flex items-center justify-between">
                               <span className="text-[10px] text-muted-foreground">
                                 {task.owner}
@@ -1402,13 +1716,8 @@ function ModulePage({
           ) : view === "Calendar" ? (
             <div className="grid grid-cols-2 border-l border-t border-border sm:grid-cols-4 lg:grid-cols-7">
               {[...Array(28)].map((_, i) => (
-                <div
-                  key={i}
-                  className="min-h-24 border-b border-r border-border p-2"
-                >
-                  <span className="text-[10px] text-muted-foreground">
-                    {i + 1}
-                  </span>
+                <div key={i} className="min-h-24 border-b border-r border-border p-2">
+                  <span className="text-[10px] text-muted-foreground">{i + 1}</span>
                   {[4, 9, 15, 20, 24].includes(i) && (
                     <button
                       onClick={() => toast.info("Event details opened")}
@@ -1422,14 +1731,7 @@ function ModulePage({
             </div>
           ) : (
             <DataTable
-              headers={[
-                "Task",
-                "Event",
-                "Owner",
-                "Due date",
-                "Priority",
-                "Status",
-              ]}
+              headers={["Task", "Event", "Owner", "Due date", "Priority", "Status"]}
               rows={tasks
                 .map((task) => [
                   task.title,
@@ -1477,14 +1779,7 @@ function ModulePage({
           </div>
 
           <DataTable
-            headers={[
-              "Vendor",
-              "Category",
-              "Contact",
-              "Rating",
-              "Events",
-              "Status",
-            ]}
+            headers={["Vendor", "Category", "Contact", "Rating", "Events", "Status"]}
             rows={vendors
               .filter(
                 (vendor) =>
@@ -1493,34 +1788,19 @@ function ModulePage({
                     .toLowerCase()
                     .includes(search.toLowerCase()),
               )
-              .map((v) => [
-                v.name,
-                v.category,
-                v.contact,
-                `★ ${v.rating}`,
-                v.events,
-                v.status,
-              ])}
+              .map((v) => [v.name, v.category, v.contact, `★ ${v.rating}`, v.events, v.status])}
           />
         </>
       )}
 
-      {module !== "events" &&
-        module !== "planning" &&
-        module !== "vendors" && (
-          <GenericModule module={module} search={search} />
-        )}
+      {module !== "events" && module !== "planning" && module !== "vendors" && (
+        <GenericModule module={module} search={search} />
+      )}
     </>
   );
 }
 
-function DataTable({
-  headers,
-  rows,
-}: {
-  headers: string[];
-  rows: string[][];
-}) {
+function DataTable({ headers, rows }: { headers: string[]; rows: string[][] }) {
   return (
     <div className="w-full overflow-x-auto border-y border-border">
       <table className="w-full min-w-[720px] border-collapse text-left">
@@ -1546,9 +1826,7 @@ function DataTable({
                 <td
                   key={j}
                   className={`px-3 py-3.5 text-[11px] ${
-                    j === 0
-                      ? "font-medium text-foreground"
-                      : "text-muted-foreground"
+                    j === 0 ? "font-medium text-foreground" : "text-muted-foreground"
                   }`}
                 >
                   {["Status", "Outcome", "Label"].includes(headers[j] ?? "") ? (
@@ -1590,7 +1868,14 @@ const sampleRows: Record<
       ["Venue & site", "Bengaluru Innovation Forum", "₹68,000", "₹64,250", "-₹3,750", "On track"],
       ["Production", "Bengaluru Innovation Forum", "₹74,000", "₹76,400", "+₹2,400", "Review due"],
       ["Catering", "Jaipur Palace Wedding", "₹24,500", "₹19,800", "-₹4,700", "On track"],
-      ["Travel & transport", "Mumbai Diwali Leadership Summit", "₹18,000", "₹12,650", "-₹5,350", "On track"],
+      [
+        "Travel & transport",
+        "Mumbai Diwali Leadership Summit",
+        "₹18,000",
+        "₹12,650",
+        "-₹5,350",
+        "On track",
+      ],
     ],
     summary: [
       ["Portfolio budget", "₹9.42 Cr", "12 events"],
@@ -1602,9 +1887,23 @@ const sampleRows: Record<
     headers: ["Team member", "Department", "Assignment", "Next shift", "Availability", "Status"],
     rows: [
       ["Meera Shah", "Production", "Bengaluru Forum", "Nov 19 · 07:00", "Full time", "Assigned"],
-      ["Isha Shah", "Guest experience", "Jaipur Wedding", "Nov 08 · 12:00", "Full time", "Assigned"],
+      [
+        "Isha Shah",
+        "Guest experience",
+        "Jaipur Wedding",
+        "Nov 08 · 12:00",
+        "Full time",
+        "Assigned",
+      ],
       ["Dev Shah", "Technical", "Delhi Spring Utsav", "Dec 05 · 08:00", "Limited", "Review due"],
-      ["Arjun Patel", "Partnerships", "Mumbai Diwali Summit", "Nov 18 · 10:00", "Full time", "Assigned"],
+      [
+        "Arjun Patel",
+        "Partnerships",
+        "Mumbai Diwali Summit",
+        "Nov 18 · 10:00",
+        "Full time",
+        "Assigned",
+      ],
     ],
     summary: [
       ["Team members", "46", "Across 5 departments"],
@@ -1629,10 +1928,38 @@ const sampleRows: Record<
   venues: {
     headers: ["Venue / resource", "Type", "Capacity", "Event booking", "Date", "Status"],
     rows: [
-      ["Riverfront Event Grounds", "Outdoor festival grounds", "1,800", "Ahmedabad Navratri Nights", "Oct 24", "Confirmed"],
-      ["Rambagh Palace Lawns", "Palace wedding venue", "240", "Jaipur Palace Wedding", "Nov 08", "Confirmed"],
-      ["Main stage · Delhi Utsav", "Production resource", "—", "Delhi University Spring Utsav", "Jan 16", "Conflict"],
-      ["KTPO Convention Centre", "Conference venue", "620", "Bengaluru Innovation Forum", "Nov 19", "Confirmed"],
+      [
+        "Riverfront Event Grounds",
+        "Outdoor festival grounds",
+        "1,800",
+        "Ahmedabad Navratri Nights",
+        "Oct 24",
+        "Confirmed",
+      ],
+      [
+        "Rambagh Palace Lawns",
+        "Palace wedding venue",
+        "240",
+        "Jaipur Palace Wedding",
+        "Nov 08",
+        "Confirmed",
+      ],
+      [
+        "Main stage · Delhi Utsav",
+        "Production resource",
+        "—",
+        "Delhi University Spring Utsav",
+        "Jan 16",
+        "Conflict",
+      ],
+      [
+        "KTPO Convention Centre",
+        "Conference venue",
+        "620",
+        "Bengaluru Innovation Forum",
+        "Nov 19",
+        "Confirmed",
+      ],
     ],
     summary: [
       ["Partner venues", "24", "Across 4 cities"],
@@ -1643,8 +1970,22 @@ const sampleRows: Record<
   "live-operations": {
     headers: ["Incident / operation", "Event", "Owner", "Updated", "Priority", "Status"],
     rows: [
-      ["Stage power redundancy check", "Delhi University Spring Utsav", "Dev Shah", "10 min ago", "High", "In progress"],
-      ["Guest transport arrival window", "Bengaluru Forum", "Meera Shah", "28 min ago", "Medium", "Monitoring"],
+      [
+        "Stage power redundancy check",
+        "Delhi University Spring Utsav",
+        "Dev Shah",
+        "10 min ago",
+        "High",
+        "In progress",
+      ],
+      [
+        "Guest transport arrival window",
+        "Bengaluru Forum",
+        "Meera Shah",
+        "28 min ago",
+        "Medium",
+        "Monitoring",
+      ],
       ["Final seating adjustment", "Jaipur Wedding", "Isha Shah", "1 hr ago", "Low", "Resolved"],
     ],
     summary: [
@@ -1654,7 +1995,14 @@ const sampleRows: Record<
     ],
   },
   analytics: {
-    headers: ["Event", "Attendance", "Budget variance", "Task completion", "Vendor rating", "Outcome"],
+    headers: [
+      "Event",
+      "Attendance",
+      "Budget variance",
+      "Task completion",
+      "Vendor rating",
+      "Outcome",
+    ],
     rows: [
       ["Bengaluru Innovation Forum", "1,240 / 1,300", "-2.4%", "84%", "4.8 / 5", "On track"],
       ["Jaipur Palace Wedding", "186 / 200", "-5.8%", "72%", "4.9 / 5", "On track"],
@@ -1669,10 +2017,38 @@ const sampleRows: Record<
   documents: {
     headers: ["Document", "Category", "Event", "Owner", "Updated", "Status"],
     rows: [
-      ["Bengaluru Forum · Floor plan v4.pdf", "Production", "Bengaluru Forum", "Meera Shah", "Oct 14, 2026", "Current"],
-      ["Catering agreement.pdf", "Contract", "Jaipur Wedding", "Isha Shah", "Oct 13, 2026", "Review due"],
-      ["Brand partner asset guide.docx", "Partnerships", "Mumbai Diwali Summit", "Arjun Patel", "Oct 12, 2026", "Current"],
-      ["Safety & site plan.xlsx", "Operations", "Delhi Spring Utsav", "Dev Shah", "Oct 11, 2026", "Current"],
+      [
+        "Bengaluru Forum · Floor plan v4.pdf",
+        "Production",
+        "Bengaluru Forum",
+        "Meera Shah",
+        "Oct 14, 2026",
+        "Current",
+      ],
+      [
+        "Catering agreement.pdf",
+        "Contract",
+        "Jaipur Wedding",
+        "Isha Shah",
+        "Oct 13, 2026",
+        "Review due",
+      ],
+      [
+        "Brand partner asset guide.docx",
+        "Partnerships",
+        "Mumbai Diwali Summit",
+        "Arjun Patel",
+        "Oct 12, 2026",
+        "Current",
+      ],
+      [
+        "Safety & site plan.xlsx",
+        "Operations",
+        "Delhi Spring Utsav",
+        "Dev Shah",
+        "Oct 11, 2026",
+        "Current",
+      ],
     ],
     summary: [
       ["Documents", "246", "Across all events"],
@@ -1697,9 +2073,30 @@ const sampleRows: Record<
   intelligence: {
     headers: ["Signal", "Event", "Context", "Suggested next step", "Confidence", "Label"],
     rows: [
-      ["Production spend trending 8% over estimate", "Bengaluru Innovation Forum", "Scenic vendor revision · updated today", "Review the revised line items", "High", "Demo insight"],
-      ["Task handoff may affect load-in", "Delhi University Spring Utsav", "3 dependencies due within 48 hours", "Confirm crew availability", "Medium", "Demo insight"],
-      ["Venue hold expires this Friday", "Bengaluru Innovation Forum", "Sabarmati Convention Centre · 620 guest capacity", "Ask venue to extend hold", "High", "Demo insight"],
+      [
+        "Production spend trending 8% over estimate",
+        "Bengaluru Innovation Forum",
+        "Scenic vendor revision · updated today",
+        "Review the revised line items",
+        "High",
+        "Demo insight",
+      ],
+      [
+        "Task handoff may affect load-in",
+        "Delhi University Spring Utsav",
+        "3 dependencies due within 48 hours",
+        "Confirm crew availability",
+        "Medium",
+        "Demo insight",
+      ],
+      [
+        "Venue hold expires this Friday",
+        "Bengaluru Innovation Forum",
+        "Sabarmati Convention Centre · 620 guest capacity",
+        "Ask venue to extend hold",
+        "High",
+        "Demo insight",
+      ],
     ],
     summary: [
       ["Signals this week", "8", "Demo content"],
@@ -1709,13 +2106,7 @@ const sampleRows: Record<
   },
 };
 
-function GenericModule({
-  module,
-  search,
-}: {
-  module: string;
-  search: string;
-}) {
+function GenericModule({ module, search }: { module: string; search: string }) {
   const [selected, setSelected] = useState("Portfolio");
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -1746,9 +2137,9 @@ function GenericModule({
               Portfolio brief
             </div>
             <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-              Across five upcoming events, two budgets are trending above early
-              estimates. Three production tasks need an owner this week, and
-              one venue hold is approaching its review date.
+              Across five upcoming events, two budgets are trending above early estimates. Three
+              production tasks need an owner this week, and one venue hold is approaching its review
+              date.
             </p>
             <div className="mt-4 border-t border-border pt-3">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1774,9 +2165,7 @@ function GenericModule({
             <p className="text-[11px] text-muted-foreground">{label}</p>
             <div className="mt-1 flex items-baseline justify-between gap-2">
               <strong className="text-xl font-semibold">{value}</strong>
-              <span className="text-[10px] text-muted-foreground">
-                {detail}
-              </span>
+              <span className="text-[10px] text-muted-foreground">{detail}</span>
             </div>
           </div>
         ))}
@@ -1789,10 +2178,7 @@ function GenericModule({
             <div className="h-[185px] border-y border-border py-4">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={budgetSeries}>
-                  <CartesianGrid
-                    stroke="var(--color-border)"
-                    vertical={false}
-                  />
+                  <CartesianGrid stroke="var(--color-border)" vertical={false} />
                   <XAxis
                     dataKey="month"
                     tickLine={false}
@@ -1870,23 +2256,15 @@ function GenericModule({
       {module === "live-operations" && (
         <div className="mb-5 grid gap-3 sm:grid-cols-3">
           <div className="border-l-2 border-primary pl-3">
-            <p className="text-[10px] text-muted-foreground">
-              Bengaluru Innovation Forum
-            </p>
+            <p className="text-[10px] text-muted-foreground">Bengaluru Innovation Forum</p>
             <p className="mt-1 text-xs font-semibold">Production checks · Dec 05</p>
           </div>
           <div className="border-l-2 border-chart-2 pl-3">
-            <p className="text-[10px] text-muted-foreground">
-              Mumbai Diwali Leadership Summit
-            </p>
-            <p className="mt-1 text-xs font-semibold">
-              Final checks · Nov 19
-            </p>
+            <p className="text-[10px] text-muted-foreground">Mumbai Diwali Leadership Summit</p>
+            <p className="mt-1 text-xs font-semibold">Final checks · Nov 19</p>
           </div>
           <div className="border-l-2 border-chart-4 pl-3">
-            <p className="text-[10px] text-muted-foreground">
-              Delhi University Spring Utsav
-            </p>
+            <p className="text-[10px] text-muted-foreground">Delhi University Spring Utsav</p>
             <p className="mt-1 text-xs font-semibold">1 issue to resolve</p>
           </div>
         </div>
@@ -1895,19 +2273,17 @@ function GenericModule({
       {module === "documents" && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex gap-2">
-            {["All files", "Contracts", "Production", "Operations"].map(
-              (tab) => (
-                <Button
-                  key={tab}
-                  variant={selected === tab ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setSelected(tab)}
-                  className="h-8 text-[10px]"
-                >
-                  {tab}
-                </Button>
-              ),
-            )}
+            {["All files", "Contracts", "Production", "Operations"].map((tab) => (
+              <Button
+                key={tab}
+                variant={selected === tab ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => setSelected(tab)}
+                className="h-8 text-[10px]"
+              >
+                {tab}
+              </Button>
+            ))}
           </div>
 
           <Button
@@ -1924,19 +2300,13 @@ function GenericModule({
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Add a document</DialogTitle>
-                <DialogDescription>
-                  Select a document for your team library.
-                </DialogDescription>
+                <DialogDescription>Select a document for your team library.</DialogDescription>
               </DialogHeader>
 
               <Input
                 type="file"
                 aria-label="Choose a document"
-                onChange={() =>
-                  toast.success(
-                    "Document queued for upload in this prototype",
-                  )
-                }
+                onChange={() => toast.success("Document queued for upload in this prototype")}
               />
 
               <DialogFooter>
@@ -1987,9 +2357,8 @@ function GenericModule({
             Team access · {selected}
           </SectionTitle>
           <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
-            Manage who can view and update your event plans. Role changes in
-            this prototype are illustrative and do not provide real access
-            control.
+            Manage who can view and update your event plans. Role changes in this prototype are
+            illustrative and do not provide real access control.
           </p>
         </div>
       )}

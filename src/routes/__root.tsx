@@ -13,6 +13,7 @@ import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { RouteLoadingSkeleton } from "@/components/eventops/route-loading-skeleton";
 
+import { recordPublicPageView } from "@/lib/project.functions";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -21,9 +22,7 @@ function NotFoundComponent() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">
-          Page not found
-        </h2>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           The page you're looking for doesn't exist or has been moved.
         </p>
@@ -105,8 +104,7 @@ export const Route = createRootRouteWithContext<{
       },
       {
         property: "og:description",
-        content:
-          "One workspace to plan, organize, execute and analyze every event.",
+        content: "One workspace to plan, organize, execute and analyze every event.",
       },
       { property: "og:type", content: "website" },
 
@@ -159,82 +157,61 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
-function PublicStartupExperience() {
-  const [stage, setStage] = useState<"visible" | "leaving" | "hidden">("visible");
-
-  useEffect(() => {
-    const startedAt = window.performance.now();
-    let completed = false;
-    let exitTimer = 0;
-    let fallbackTimer = 0;
-
-    const finish = () => {
-      if (completed) return;
-      completed = true;
-      window.clearTimeout(fallbackTimer);
-      const minimumTimeLeft = Math.max(0, 560 - (window.performance.now() - startedAt));
-      exitTimer = window.setTimeout(() => setStage("leaving"), minimumTimeLeft);
-    };
-
-    // Wait for the first hero image and the current font set, but never hold
-    // the visitor behind the curtain for more than 1.25 seconds.
-    const heroImage = document.querySelector<HTMLImageElement>("[data-utsav-hero]");
-    const imageReady = heroImage?.decode ? heroImage.decode().catch(() => undefined) : Promise.resolve();
-    const fontsReady = document.fonts?.ready ?? Promise.resolve();
-    fallbackTimer = window.setTimeout(finish, 1250);
-    void Promise.allSettled([imageReady, fontsReady]).then(finish);
-
-    return () => {
-      window.clearTimeout(fallbackTimer);
-      window.clearTimeout(exitTimer);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (stage !== "leaving") return;
-    const timer = window.setTimeout(() => setStage("hidden"), 420);
-    return () => window.clearTimeout(timer);
-  }, [stage]);
-
-  if (stage === "hidden") return null;
-
-  return (
-    <div className={`utsav-startup-screen${stage === "leaving" ? " is-leaving" : ""}`} role="status" aria-label="Loading Utsav">
-      <div className="utsav-startup-content">
-        <div className="utsav-startup-emblem" aria-hidden="true">
-          <span className="utsav-startup-orbit utsav-startup-orbit-one" />
-          <span className="utsav-startup-orbit utsav-startup-orbit-two" />
-          <span className="utsav-startup-center">उ</span>
-        </div>
-        <img src="/utsav-horizontal-logo-navbar.svg" alt="Utsav" className="utsav-startup-logo" width="230" height="58" />
-        <p className="utsav-startup-tagline">From vision to celebration</p>
-        <div className="utsav-startup-progress" aria-hidden="true"><span /></div>
-      </div>
-    </div>
-  );
-}
-
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  const workspaceRoute =
-    pathname.startsWith("/app") || pathname.startsWith("/admin");
-  const publicRoute = ["/", "/features", "/solutions", "/pricing", "/about", "/contact", "/login", "/signup", "/privacy", "/terms", "/cookies"].includes(pathname);
-const showStartupExperience =
-  publicRoute && pathname !== "/login" && pathname !== "/signup";
+  const workspaceRoute = pathname.startsWith("/app") || pathname.startsWith("/admin");
+  const publicRoute = [
+    "/",
+    "/features",
+    "/solutions",
+    "/pricing",
+    "/about",
+    "/contact",
+    "/login",
+    "/signup",
+    "/privacy",
+    "/terms",
+    "/cookies",
+  ].includes(pathname);
+
+  useEffect(() => {
+    if (
+      import.meta.env["VITE_UTSAV_ENABLE_TRAFFIC"] === "true" &&
+      publicRoute &&
+      pathname !== "/login" &&
+      pathname !== "/signup"
+    ) {
+      void recordPublicPageView({
+        data: {
+          path: pathname as
+            | "/"
+            | "/features"
+            | "/solutions"
+            | "/pricing"
+            | "/about"
+            | "/contact"
+            | "/privacy"
+            | "/terms"
+            | "/cookies",
+        },
+      }).catch(() => undefined);
+    }
+  }, [pathname, publicRoute]);
   return (
     <QueryClientProvider client={queryClient}>
-      <div key={pathname} className={`utsav-route-stage${publicRoute ? " utsav-public-route-stage" : ""}`}>
-        <Suspense
-          fallback={<RouteLoadingSkeleton workspace={workspaceRoute} />}
-        >
+      <div
+        key={pathname}
+        className={`utsav-route-stage${publicRoute ? " utsav-public-route-stage" : ""}`}
+      >
+        <Suspense fallback={<RouteLoadingSkeleton workspace={workspaceRoute} />}>
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <Outlet />
         </Suspense>
       </div>
-      {showStartupExperience && <PublicStartupExperience />}
+
       <Toaster />
     </QueryClientProvider>
   );

@@ -16,7 +16,7 @@ export const modules: ModuleItem[] = [
   { label: "Sponsors", slug: "sponsors", icon: Handshake },
   { label: "Venues & Resources", slug: "venues", icon: Landmark },
   { label: "Live Operations", slug: "live-operations", icon: Activity },
-  { label: "AI Intelligence", slug: "intelligence", icon: Sparkles },
+  { label: "Operational Insights", slug: "intelligence", icon: Sparkles },
   { label: "Analytics & Reports", slug: "analytics", icon: BarChart3 },
   { label: "Documents", slug: "documents", icon: FileText },
   { label: "Settings", slug: "settings", icon: Settings2 },

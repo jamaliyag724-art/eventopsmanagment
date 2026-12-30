@@ -2,50 +2,50 @@ import { getRequestHeaders } from "@tanstack/react-start/server";
 import { getAuth } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
 
-export type TenantContext = {
-  userId: string;
-  organizationId: string;
-  role: string;
-};
+export type TenantContext = { userId: string; organizationId: string; role: string };
+export const OPERATOR_ROLES = ["owner", "admin", "manager"] as const;
+export const ADMIN_ROLES = ["owner", "admin"] as const;
 
-/**
- * Resolve the tenant from the verified Better Auth session, never from a
- * client-provided organizationId. Every future server function that reads or
- * writes tenant data should call this helper first and scope its Prisma query
- * by the returned organizationId.
- */
-export async function requireTenantContext(): Promise<TenantContext> {
+export async function requireAccount() {
   const session = await getAuth().api.getSession({ headers: getRequestHeaders() });
   if (!session) throw new Error("Authentication required.");
-
-  const organizationId = session.session.activeOrganizationId;
-  if (!organizationId) throw new Error("No active organization is selected.");
-
-  const membership = await getPrisma().member.findUnique({
-    where: {
-      organizationId_userId: {
-        organizationId,
-        userId: session.user.id,
-      },
-    },
-    select: { role: true },
+  const user = await getPrisma().user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, name: true, email: true, platformRole: true, disabledAt: true },
   });
-
-  if (!membership) throw new Error("You do not have access to this organization.");
-
-  return {
-    userId: session.user.id,
-    organizationId,
-    role: membership.role,
-  };
+  if (!user || user.disabledAt) throw new Error("Account is unavailable.");
+  return { user, session: session.session };
 }
 
+export async function requireTenantContext(): Promise<TenantContext> {
+  const { user, session } = await requireAccount();
+  const organizationId = session.activeOrganizationId;
+  if (!organizationId) throw new Error("No active organization is selected.");
+  const membership = await getPrisma().member.findUnique({
+    where: { organizationId_userId: { organizationId, userId: user.id } },
+    select: { role: true, organization: { select: { disabledAt: true } } },
+  });
+  if (!membership || membership.organization.disabledAt)
+    throw new Error("You do not have access to this organization.");
+  return { userId: user.id, organizationId, role: membership.role };
+}
+
+export function hasOrganizationRole(role: string, allowed: readonly string[]): boolean {
+  return role
+    .split(",")
+    .map((r) => r.trim())
+    .some((r) => allowed.includes(r));
+}
 export function requireOrganizationRole(
   context: TenantContext,
   allowedRoles: readonly string[],
 ): void {
-  const memberRoles = context.role.split(",").map((role) => role.trim());
-  if (!allowedRoles.some((role) => memberRoles.includes(role))) {
+  if (!hasOrganizationRole(context.role, allowedRoles))
     throw new Error("You do not have permission to perform this action.");
-  }
+}
+export async function requirePlatformAdmin() {
+  const { user } = await requireAccount();
+  if (user.platformRole !== "PLATFORM_ADMIN")
+    throw new Error("Platform administrator access required.");
+  return user;
 }
