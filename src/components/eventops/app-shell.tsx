@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import type { ElementType, ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import {
   ShieldCheck,
   CalendarDays,
@@ -57,21 +59,37 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
-import { ModuleWorkspace } from "./modules/module-workspace";
 import { EventCoverImage } from "./event-cover-image";
-import { AdminPage } from "./admin/admin-page";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   createOrganizationEvent,
   listOrganizationEvents,
 } from "@/lib/events.functions";
 import { getOrganizationOverview } from "@/lib/overview.functions";
+import type { CurrentUserContext } from "@/lib/auth.functions";
+import { workspaceQueryKeys } from "@/lib/workspace-query-keys";
+
+const LazyModuleWorkspace = lazy(() =>
+  import("./modules/module-workspace").then((loaded) => ({
+    default: loaded.ModuleWorkspace,
+  })),
+);
+const LazyAdminPage = lazy(() =>
+  import("./admin/admin-page").then((loaded) => ({
+    default: loaded.AdminPage,
+  })),
+);
 
 export function AppShell({
   module = "overview",
   admin = false,
+  currentUser,
+  organizationId,
 }: {
   module?: string;
   admin?: boolean;
+  currentUser?: Pick<CurrentUserContext, "id" | "name" | "email">;
+  organizationId?: string;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -105,6 +123,7 @@ export function AppShell({
       >
         <Topbar
           title={title}
+          currentUser={currentUser}
           search={search}
           setSearch={setSearch}
           setMobileOpen={setMobileOpen}
@@ -113,16 +132,48 @@ export function AppShell({
         />
         <main className="mx-auto w-full max-w-[1540px] px-4 pb-12 pt-7 md:px-8 md:pt-9">
           {admin ? (
-            <AdminPage search={search} />
+            <Suspense fallback={<WorkspaceSectionSkeleton />}>
+              <LazyAdminPage search={search} />
+            </Suspense>
           ) : module === "overview" ? (
-            <Overview search={search} />
+            <Overview
+              search={search}
+              organizationId={organizationId ?? ""}
+              userId={currentUser?.id ?? ""}
+            />
           ) : module === "events" ? (
-            <EventsPage search={search} />
+            <EventsPage
+              search={search}
+              organizationId={organizationId ?? ""}
+              userId={currentUser?.id ?? ""}
+            />
           ) : (
-            <ModuleWorkspace module={module} search={search} />
+            <Suspense fallback={<WorkspaceSectionSkeleton />}>
+              <LazyModuleWorkspace
+                module={module}
+                search={search}
+                organizationId={organizationId ?? ""}
+                userId={currentUser?.id ?? ""}
+              />
+            </Suspense>
           )}
         </main>
       </div>
+    </div>
+  );
+}
+
+function WorkspaceSectionSkeleton() {
+  return (
+    <div role="status" aria-label="Loading workspace section" aria-busy="true" className="space-y-5">
+      <Skeleton className="h-9 w-56" />
+      <Skeleton className="h-4 w-2/3 max-w-xl" />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-24 rounded-xl" />
+      </div>
+      <Skeleton className="h-64 rounded-xl" />
     </div>
   );
 }
@@ -236,30 +287,31 @@ function formatRelativeTime(value: string): string {
   return `${days}d ago`;
 }
 
-function Overview({ search }: { search: string }) {
-  const [overview, setOverview] = useState<OverviewData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
+function Overview({
+  search,
+  organizationId,
+  userId,
+}: {
+  search: string;
+  organizationId: string;
+  userId: string;
+}) {
+  const loadOverviewFn = useServerFn(getOrganizationOverview);
+  const overviewQuery = useQuery({
+    queryKey: workspaceQueryKeys.overview(organizationId, userId),
+    queryFn: () => loadOverviewFn(),
+    staleTime: 30_000,
+  });
+  const overview = overviewQuery.data ?? null;
+  const loading = overviewQuery.isLoading;
+  const loadError = overviewQuery.isError && !overviewQuery.data
+    ? overviewQuery.error instanceof Error
+      ? overviewQuery.error.message
+      : "Could not load workspace overview."
+    : null;
   const loadOverview = async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const result = await getOrganizationOverview();
-      setOverview(result);
-    } catch (error) {
-      console.error("Failed to load organization overview:", error);
-      setLoadError(
-        error instanceof Error ? error.message : "Could not load workspace overview.",
-      );
-    } finally {
-      setLoading(false);
-    }
+    await overviewQuery.refetch();
   };
-
-  useEffect(() => {
-    void loadOverview();
-  }, []);
 
   const metrics = overview?.metrics;
   const normalizedSearch = search.trim().toLowerCase();
@@ -301,7 +353,11 @@ function Overview({ search }: { search: string }) {
             Your event portfolio at a glance. See what is approaching, what is progressing, and what needs your attention.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <NewEventDialog onCreated={loadOverview} />
+            <NewEventDialog
+              organizationId={organizationId}
+              userId={userId}
+              onCreated={loadOverview}
+            />
             <span className="text-[10px] text-white/45">
               {loading ? "Loading live workspace data…" : "Live organization data"}
             </span>
@@ -318,6 +374,9 @@ function Overview({ search }: { search: string }) {
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
           <p className="font-semibold">Could not load live overview data</p>
           <p className="mt-1 text-muted-foreground">{loadError}</p>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => void overviewQuery.refetch()}>
+            Retry
+          </Button>
         </div>
       )}
 
@@ -515,16 +574,31 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function NewEventDialog({
+  organizationId,
+  userId,
   onCreated,
 }: {
+  organizationId?: string;
+  userId?: string;
   onCreated?: () => void | Promise<void>;
-} = {}) {
+}) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [type, setType] = useState("Conference");
   const [city, setCity] = useState("");
-  const [saving, setSaving] = useState(false);
+  const createEventFn = useServerFn(createOrganizationEvent);
+  const queryClient = useQueryClient();
+  const eventQueryKey = organizationId && userId
+    ? workspaceQueryKeys.events(organizationId, userId)
+    : (["workspace"] as const);
+  const createMutation = useMutation({
+    mutationFn: createEventFn,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: eventQueryKey });
+    },
+  });
+  const saving = createMutation.isPending;
 
   const resetForm = () => {
     setName("");
@@ -539,9 +613,8 @@ function NewEventDialog({
       return;
     }
 
-    setSaving(true);
     try {
-      await createOrganizationEvent({
+      await createMutation.mutateAsync({
         data: {
           name: name.trim(),
           eventType: type,
@@ -560,8 +633,6 @@ function NewEventDialog({
       toast.error(
         error instanceof Error ? error.message : "Could not create the event.",
       );
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -746,11 +817,47 @@ function formatINR(amount: number): string {
   }).format(amount);
 }
 
-function EventsPage({ search }: { search: string }) {
-  const [eventItems, setEventItems] = useState<EventRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+function EventsPage({
+  search,
+  organizationId,
+  userId,
+}: {
+  search: string;
+  organizationId: string;
+  userId: string;
+}) {
+  const listEventsFn = useServerFn(listOrganizationEvents);
+  const createEventFn = useServerFn(createOrganizationEvent);
+  const queryClient = useQueryClient();
+  const eventsQuery = useQuery({
+    queryKey: workspaceQueryKeys.events(organizationId, userId),
+    queryFn: () => listEventsFn(),
+    staleTime: 30_000,
+  });
+  const eventItems = useMemo(
+    () => (eventsQuery.data ?? []).map(mapDatabaseEvent),
+    [eventsQuery.data],
+  );
+  const loading = eventsQuery.isLoading;
+  const loadError = eventsQuery.isError && !eventsQuery.data
+    ? eventsQuery.error instanceof Error
+      ? eventsQuery.error.message
+      : "Could not load events."
+    : null;
+  const createEventMutation = useMutation({
+    mutationFn: createEventFn,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: workspaceQueryKeys.events(organizationId, userId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: workspaceQueryKeys.overview(organizationId, userId),
+        }),
+      ]);
+    },
+  });
+  const saving = createEventMutation.isPending;
   const [view, setView] = useState<"Grid" | "List">("Grid");
   const [filter, setFilter] = useState("All");
   const [sort, setSort] = useState("Date: soonest");
@@ -762,26 +869,6 @@ function EventsPage({ search }: { search: string }) {
   const [venue, setVenue] = useState("");
   const [city, setCity] = useState("");
   const [budget, setBudget] = useState("");
-
-  const loadEvents = async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const records = await listOrganizationEvents();
-      setEventItems(records.map(mapDatabaseEvent));
-    } catch (error) {
-      console.error("Failed to load organization events:", error);
-      setLoadError(
-        error instanceof Error ? error.message : "Could not load events.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void loadEvents();
-  }, []);
 
   const normalizedSearch = search.trim().toLowerCase();
   const filteredEvents = eventItems
@@ -823,9 +910,8 @@ function EventsPage({ search }: { search: string }) {
       return;
     }
 
-    setSaving(true);
     try {
-      await createOrganizationEvent({
+      await createEventMutation.mutateAsync({
         data: {
           name: name.trim(),
           eventType: type,
@@ -838,7 +924,6 @@ function EventsPage({ search }: { search: string }) {
         },
       });
 
-      await loadEvents();
       setName("");
       setDate("");
       setType("Conference");
@@ -853,8 +938,6 @@ function EventsPage({ search }: { search: string }) {
       toast.error(
         error instanceof Error ? error.message : "Could not create the event.",
       );
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -934,7 +1017,7 @@ function EventsPage({ search }: { search: string }) {
           <div className="mt-5 rounded-lg border border-dashed border-destructive/40 px-4 py-10 text-center">
             <p className="text-sm font-medium">Could not load events</p>
             <p className="mt-2 text-xs text-muted-foreground">{loadError}</p>
-            <Button variant="outline" size="sm" className="mt-4" onClick={() => void loadEvents()}>
+            <Button variant="outline" size="sm" className="mt-4" onClick={() => void eventsQuery.refetch()}>
               Retry
             </Button>
           </div>

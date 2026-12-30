@@ -16,5 +16,10 @@ export const Route = createFileRoute("/admin")({
     { property: "og:description", content: "A platform-wide overview for Utsav administrators." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
   ] }),
-  component: () => <AppShell admin />,
+  component: AdminRoute,
 });
+
+function AdminRoute() {
+  const { currentUser } = Route.useRouteContext();
+  return <AppShell admin currentUser={currentUser} />;
+}

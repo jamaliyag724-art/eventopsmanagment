@@ -1538,11 +1538,30 @@ export function ContactPage() {
   );
 }
 
+type AuthSessionData = ReturnType<typeof authClient.useSession>["data"];
+
 export function AuthPage({ signup = false }: { signup?: boolean }) {
+  return signup ? <SignupAuthPage /> : <AuthPageForm signup={false} existingSession={null} sessionPending={false} />;
+}
+
+function SignupAuthPage() {
+  const { data: existingSession, isPending } = authClient.useSession();
+  return <AuthPageForm signup existingSession={existingSession} sessionPending={isPending} />;
+}
+
+function AuthPageForm({
+  signup,
+  existingSession,
+  sessionPending,
+}: {
+  signup: boolean;
+  existingSession: AuthSessionData;
+  sessionPending: boolean;
+}) {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { data: existingSession } = authClient.useSession();
+  const submittingRef = useRef(false);
   const mainRef = useRef<HTMLElement>(null);
   usePublicReveal(mainRef);
 
@@ -1559,6 +1578,8 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") ?? "").trim().toLowerCase();
     const password = String(formData.get("password") ?? "");
@@ -1584,10 +1605,6 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
           throw new Error(organizationResult.error?.message ?? "Your account exists, but the workspace could not be created. Please retry.");
         }
 
-        const activeResult = await authClient.organization.setActive({
-          organizationId: organizationResult.data.id,
-        });
-        if (activeResult.error) throw new Error(activeResult.error.message);
       } else {
         const signInResult = await authClient.signIn.email({ email, password });
         if (signInResult.error) throw new Error(signInResult.error.message);
@@ -1612,6 +1629,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Authentication failed. Please try again.");
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   }
@@ -1689,8 +1707,8 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
                 </button>
               </div>
             </label>
-            <Button type="submit" disabled={isSubmitting} className="h-11 w-full rounded-sm text-xs">
-              {isSubmitting ? "Please wait…" : signup ? "Create workspace" : "Sign in"}{" "}
+            <Button type="submit" disabled={isSubmitting || (signup && sessionPending)} aria-busy={isSubmitting || (signup && sessionPending)} className="h-11 w-full rounded-sm text-xs">
+              {isSubmitting ? "Please wait…" : signup && sessionPending ? "Checking account…" : signup ? "Create workspace" : "Sign in"}{" "}
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </form>

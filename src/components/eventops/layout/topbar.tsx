@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { ChevronDown, ChevronRight, Bell, Menu, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import {
 
 type TopbarProps = {
   title: string;
+  currentUser: { name: string; email: string } | undefined;
   search: string;
   setSearch: Dispatch<SetStateAction<string>>;
   setMobileOpen: Dispatch<SetStateAction<boolean>>;
@@ -19,10 +21,10 @@ type TopbarProps = {
   setNotificationsOpen: Dispatch<SetStateAction<boolean>>;
 };
 
-export function Topbar({ title, search, setSearch, setMobileOpen, notificationsOpen, setNotificationsOpen }: TopbarProps) {
+export function Topbar({ title, currentUser, search, setSearch, setMobileOpen, notificationsOpen, setNotificationsOpen }: TopbarProps) {
   const navigate = useNavigate();
-  const { data: session } = authClient.useSession();
-  const displayName = session?.user?.name || session?.user?.email || "Utsav account";
+  const queryClient = useQueryClient();
+  const displayName = currentUser?.name || currentUser?.email || "Utsav account";
   const initials = displayName
     .split(/[\s@._-]+/)
     .filter(Boolean)
@@ -36,6 +38,7 @@ export function Topbar({ title, search, setSearch, setMobileOpen, notificationsO
       toast.error(result.error.message || "Could not sign out. Please try again.");
       return;
     }
+    queryClient.clear();
     toast.success("You have been signed out.");
     await navigate({ to: "/login" });
   }

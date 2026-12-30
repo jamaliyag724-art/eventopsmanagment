@@ -22,30 +22,39 @@ export const getCurrentUser = createServerFn({ method: "GET" }).handler(
     if (!session) return null;
 
     const organizationId = session.session.activeOrganizationId ?? null;
-    const [user, membership] = await Promise.all([
-      getPrisma().user.findUnique({
+    const prisma = getPrisma();
+    let platformRole: string;
+    let hasMembership = false;
+    if (organizationId) {
+      const user = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: {
+          platformRole: true,
+          memberships: {
+            where: { organizationId },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      });
+      if (!user) return null;
+      platformRole = user.platformRole;
+      hasMembership = user.memberships.length > 0;
+    } else {
+      const user = await prisma.user.findUnique({
         where: { id: session.user.id },
         select: { platformRole: true },
-      }),
-      organizationId
-        ? getPrisma().member.findUnique({
-            where: {
-              organizationId_userId: {
-                organizationId,
-                userId: session.user.id,
-              },
-            },
-            select: { id: true },
-          })
-        : Promise.resolve(null),
-    ]);
+      });
+      if (!user) return null;
+      platformRole = user.platformRole;
+    }
 
     return {
       id: session.user.id,
       name: session.user.name,
       email: session.user.email,
-      platformRole: user?.platformRole ?? "USER",
-      activeOrganizationId: membership ? organizationId : null,
+      platformRole,
+      activeOrganizationId: hasMembership ? organizationId : null,
     };
   },
 );

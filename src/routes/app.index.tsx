@@ -6,8 +6,9 @@ export const Route = createFileRoute("/app/")({
   beforeLoad: async () => {
     const user = await getCurrentUser();
     if (!user) throw redirect({ to: "/login" });
-    if (!user.activeOrganizationId) throw redirect({ to: "/signup" });
-    return { currentUser: user };
+    const organizationId = user.activeOrganizationId;
+    if (!organizationId) throw redirect({ to: "/signup" });
+    return { currentUser: user, organizationId };
   },
   head: () => ({
     meta: [
@@ -19,5 +20,10 @@ export const Route = createFileRoute("/app/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: () => <AppShell />,
+  component: AppIndexRoute,
 });
+
+function AppIndexRoute() {
+  const { currentUser, organizationId } = Route.useRouteContext();
+  return <AppShell currentUser={currentUser} organizationId={organizationId} />;
+}

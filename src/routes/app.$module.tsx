@@ -7,8 +7,9 @@ export const Route = createFileRoute("/app/$module")({
   beforeLoad: async () => {
     const user = await getCurrentUser();
     if (!user) throw redirect({ to: "/login" });
-    if (!user.activeOrganizationId) throw redirect({ to: "/signup" });
-    return { currentUser: user };
+    const organizationId = user.activeOrganizationId;
+    if (!organizationId) throw redirect({ to: "/signup" });
+    return { currentUser: user, organizationId };
   },
   head: ({ params }) => {
     const module = modules.find((item) => item.slug === params.module);
@@ -25,5 +26,6 @@ export const Route = createFileRoute("/app/$module")({
 
 function ModuleRoute() {
   const { module } = Route.useParams();
-  return <AppShell module={module} />;
+  const { currentUser, organizationId } = Route.useRouteContext();
+  return <AppShell module={module} currentUser={currentUser} organizationId={organizationId} />;
 }

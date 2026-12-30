@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getPrisma } from "@/lib/db";
 import { requireTenantContext } from "@/lib/tenant-context";
+import { summarizeTaskStatuses } from "@/lib/overview-metrics";
 
 const MONTH_COUNT = 6;
 
@@ -26,14 +27,12 @@ export const getOrganizationOverview = createServerFn({ method: "GET" }).handler
 
     const [
       events,
-      tasks,
-      paidExpenseAggregate,
-      submittedExpenseCount,
+      taskStatusGroups,
+      expenseStatusGroups,
       paidExpensesForChart,
       recentAuditLogs,
       upcomingTasks,
       overdueTaskCount,
-      blockedTaskCount,
     ] = await Promise.all([
       prisma.event.findMany({
         where: { organizationId: tenant.organizationId },
@@ -51,16 +50,19 @@ export const getOrganizationOverview = createServerFn({ method: "GET" }).handler
           currency: true,
         },
       }),
-      prisma.task.findMany({
+      prisma.task.groupBy({
         where: { organizationId: tenant.organizationId },
-        select: { id: true, status: true },
+        by: ["status"],
+        _count: { _all: true },
       }),
-      prisma.expense.aggregate({
-        where: { organizationId: tenant.organizationId, status: "PAID" },
+      prisma.expense.groupBy({
+        where: {
+          organizationId: tenant.organizationId,
+          status: { in: ["PAID", "SUBMITTED"] },
+        },
+        by: ["status"],
+        _count: { _all: true },
         _sum: { amount: true },
-      }),
-      prisma.expense.count({
-        where: { organizationId: tenant.organizationId, status: "SUBMITTED" },
       }),
       prisma.expense.findMany({
         where: {
@@ -107,9 +109,6 @@ export const getOrganizationOverview = createServerFn({ method: "GET" }).handler
           dueAt: { lt: now },
         },
       }),
-      prisma.task.count({
-        where: { organizationId: tenant.organizationId, status: "BLOCKED" },
-      }),
     ]);
 
     const upcomingEvents = events.filter(
@@ -123,12 +122,11 @@ export const getOrganizationOverview = createServerFn({ method: "GET" }).handler
       (sum, event) => sum + (event.budget ? Number(event.budget) : 0),
       0,
     );
-    const actualExpenses = Number(paidExpenseAggregate._sum.amount ?? 0);
-    const doneTasks = tasks.filter((task) => task.status === "DONE").length;
-    const inProgressTasks = tasks.filter((task) => task.status === "IN_PROGRESS").length;
-    const todoTasks = tasks.filter((task) => task.status === "TODO").length;
-    const blockedTasks = tasks.filter((task) => task.status === "BLOCKED").length;
-    const activeTasks = tasks.length - doneTasks;
+    const paidExpense = expenseStatusGroups.find((group) => group.status === "PAID");
+    const submittedExpenseCount =
+      expenseStatusGroups.find((group) => group.status === "SUBMITTED")?._count._all ?? 0;
+    const actualExpenses = Number(paidExpense?._sum.amount ?? 0);
+    const taskMetrics = summarizeTaskStatuses(taskStatusGroups);
 
     const monthly = new Map<string, { month: string; planned: number; actual: number }>();
     for (let offset = 0; offset < MONTH_COUNT; offset += 1) {
@@ -166,18 +164,18 @@ export const getOrganizationOverview = createServerFn({ method: "GET" }).handler
         totalEvents: events.length,
         upcomingEvents: upcomingEvents.length,
         completedEvents,
-        activeTasks,
-        totalTasks: tasks.length,
-        doneTasks,
-        inProgressTasks,
-        todoTasks,
-        blockedTasks,
+        activeTasks: taskMetrics.activeTasks,
+        totalTasks: taskMetrics.totalTasks,
+        doneTasks: taskMetrics.doneTasks,
+        inProgressTasks: taskMetrics.inProgressTasks,
+        todoTasks: taskMetrics.todoTasks,
+        blockedTasks: taskMetrics.blockedTasks,
         totalBudget,
         actualExpenses,
         budgetUtilization: totalBudget > 0 ? (actualExpenses / totalBudget) * 100 : 0,
         pendingApprovals: submittedExpenseCount,
         overdueTasks: overdueTaskCount,
-        blockedTaskCount,
+        blockedTaskCount: taskMetrics.blockedTasks,
       },
       upcomingEvents: upcomingEvents.slice(0, 4).map((event) => ({
         id: event.id,
@@ -210,8 +208,8 @@ export const getOrganizationOverview = createServerFn({ method: "GET" }).handler
         ...(submittedExpenseCount > 0
           ? [{ id: "pending-expenses", title: "Expenses awaiting approval", detail: `${submittedExpenseCount} submitted expense${submittedExpenseCount === 1 ? "" : "s"}`, label: "Review" }]
           : []),
-        ...(blockedTaskCount > 0
-          ? [{ id: "blocked-tasks", title: "Blocked tasks need attention", detail: `${blockedTaskCount} blocked task${blockedTaskCount === 1 ? "" : "s"}`, label: "Resolve" }]
+        ...(taskMetrics.blockedTasks > 0
+          ? [{ id: "blocked-tasks", title: "Blocked tasks need attention", detail: `${taskMetrics.blockedTasks} blocked task${taskMetrics.blockedTasks === 1 ? "" : "s"}`, label: "Resolve" }]
           : []),
         ...(overdueTaskCount > 0
           ? [{ id: "overdue-tasks", title: "Overdue tasks", detail: `${overdueTaskCount} task${overdueTaskCount === 1 ? "" : "s"} past due`, label: "Review" }]
