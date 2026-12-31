@@ -67,12 +67,19 @@ export function Sidebar({
       <aside
         className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-all duration-200 ${collapsed ? "md:w-[76px]" : "md:w-[264px]"} w-[264px] ${mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
       >
-        <div className="flex h-[72px] items-center justify-between border-b px-4">
-          <Link to="/" className="flex items-center gap-2 font-semibold">
-            <span className="grid h-8 w-8 place-items-center rounded-md bg-primary text-primary-foreground">
-              उ.
-            </span>
-            {!collapsed && "Utsav"}
+        <div
+          className={
+            collapsed
+              ? "flex h-[72px] items-center justify-between border-b px-1"
+              : "flex h-[72px] items-center justify-between border-b px-4"
+          }
+        >
+          <Link to="/" aria-label="Utsav home" className="flex min-w-0 items-center">
+            <img
+              src={collapsed ? "/utsav-hindi-favicon.svg" : "/utsav-horizontal-logo-navbar.svg"}
+              alt="Utsav"
+              className={collapsed ? "w-7" : "w-32"}
+            />
           </Link>
           <Button
             variant="ghost"

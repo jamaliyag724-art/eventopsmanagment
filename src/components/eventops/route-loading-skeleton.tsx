@@ -1,10 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-export function RouteLoadingSkeleton({
-  workspace = false,
-}: {
-  workspace?: boolean;
-}) {
+export function RouteLoadingSkeleton({ workspace = false }: { workspace?: boolean }) {
   if (workspace) {
     return (
       <div
@@ -81,8 +77,16 @@ export function RouteLoadingSkeleton({
       <span className="sr-only">Loading Utsav page…</span>
       <header className="flex h-16 items-center justify-between border-b border-border px-6 md:px-12">
         <div className="flex items-center gap-3">
-          <Skeleton className="h-10 w-10 rounded-lg" />
-          <Skeleton className="h-4 w-24" />
+          <img
+            src="/utsav-horizontal-logo-navbar.svg"
+            className="w-36"
+            width={530}
+            height={190}
+            alt="Utsav"
+          />{" "}
+          <span className="u3-dots" aria-hidden="true">
+            •••
+          </span>
         </div>
         <div className="hidden items-center gap-6 md:flex">
           {Array.from({ length: 5 }).map((_, index) => (

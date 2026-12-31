@@ -146,6 +146,7 @@ function RootComponent() {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
+  const changingPage = useRouterState({ select: (state) => state.isLoading });
   const workspaceRoute = pathname.startsWith("/app") || pathname.startsWith("/admin");
   const publicRoute = isPublicPath(pathname) || pathname === "/login" || pathname === "/signup";
   const lastRecorded = useRef<string | null>(null);
@@ -170,6 +171,12 @@ function RootComponent() {
         key={pathname}
         className={`utsav-route-stage${publicRoute ? " utsav-public-route-stage" : ""}`}
       >
+        {publicRoute && changingPage && (
+          <div className="u3-loading" role="status">
+            <img src="/utsav-hindi-favicon.svg" width={24} height={24} alt="" />
+            Loading Utsav…
+          </div>
+        )}
         <Suspense fallback={<RouteLoadingSkeleton workspace={workspaceRoute} />}>
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <Outlet />

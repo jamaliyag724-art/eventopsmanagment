@@ -1,7 +1,7 @@
+import { useT } from "./language";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { PublicFooter } from "@/components/eventops/public-site";
+import { PublicFrame } from "@/components/eventops/public-site";
 
 type LegalPageKind = "privacy" | "terms" | "cookies";
 
@@ -81,53 +81,46 @@ const pageContent: Record<
 };
 
 export function LegalPage({ kind }: { kind: LegalPageKind }) {
+  const t = useT();
+
   const content = pageContent[kind];
   return (
-    <div className="utsav-public">
-      <header className="border-b border-border bg-background">
-        <div className="mx-auto flex h-[70px] max-w-[1320px] items-center justify-between px-5 md:px-8">
-          <Link to="/" aria-label="Utsav home">
-            <img src="/utsav-horizontal-logo-navbar.svg" alt="Utsav" className="h-11 w-auto" />
-          </Link>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/contact">Contact</Link>
-          </Button>
-        </div>
-      </header>
-      <main className="utsav-public-main min-h-[65vh] bg-secondary/35">
-        <section data-utsav-reveal className="utsav-jaali-pattern border-b border-border">
-          <div className="mx-auto max-w-[960px] px-5 py-14 md:px-8 md:py-20">
-            <p className="eyebrow">Utsav · Legal information</p>
-            <h1 className="mt-4 text-4xl font-semibold leading-tight md:text-5xl">
-              {content.title}
-            </h1>
-            <p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground">
-              {content.summary}
-            </p>
-            <p className="mt-6 inline-flex items-center gap-2 border-l-2 border-primary pl-3 text-xs font-medium text-primary">
-              Academic demo · Legal review required before commercial use
-            </p>
+    <PublicFrame>
+      <section className="v2-page-intro">
+        <div className="v2-container v2-page-intro-inner">
+          <div>
+            <p className="v2-eyebrow">{t("Utsav · Legal information")}</p>
+            <h1>{t(content.title ?? "")}</h1>
+            <p>{t(content.summary ?? "")}</p>
           </div>
-        </section>
-        <div className="mx-auto max-w-[960px] px-5 py-10 md:px-8 md:py-14">
-          {content.sections.map(([title, body]) => (
-            <section
-              key={title}
-              data-utsav-reveal
-              className="grid gap-3 border-b border-border py-6 first:pt-0 md:grid-cols-[220px_1fr] md:gap-8"
-            >
-              <h2 className="text-sm font-semibold">{title}</h2>
-              <p className="text-sm leading-7 text-muted-foreground">{body}</p>
-            </section>
-          ))}
-          <Button asChild className="mt-8">
-            <Link to="/contact">
-              Contact Utsav <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
-          </Button>
         </div>
-      </main>
-      <PublicFooter />
-    </div>
+      </section>
+      <div className="v2-section">
+        <div className="v2-container v2-legal-grid">
+          <nav className="v2-legal-nav" aria-label={t("On this page")}>
+            <strong>{t("On this page")}</strong>
+            {content.sections.map(([title], i) => (
+              <a key={title} href={`#section-${i + 1}`}>
+                {t(title ?? "")}
+              </a>
+            ))}
+          </nav>
+          <div className="v2-legal-copy">
+            {content.sections.map(([title, body], i) => (
+              <section key={title} id={`section-${i + 1}`}>
+                <h2>{t(title ?? "")}</h2>
+                <p>{t(body ?? "")}</p>
+              </section>
+            ))}
+            <div className="v2-notice">
+              <p>{t("Academic demo · Legal review required before commercial use.")}</p>
+            </div>
+            <Link to="/contact" className="v2-button v2-button-primary">
+              {t("Contact Utsav")} <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      </div>
+    </PublicFrame>
   );
 }

@@ -201,7 +201,17 @@ export function AdminDashboard({ user }: { user: CurrentUserContext }) {
             )}
           </div>
         </header>
-        <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="i-admin mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {section === "Overview" && (
+            <nav className="i-actions" aria-label="Admin shortcuts">
+              <strong>Quick access</strong>
+              {(["Enquiries", "Documents", "Traffic", "Activity"] as const).map((item) => (
+                <button key={item} onClick={() => navigate(item)}>
+                  {item} ↗
+                </button>
+              ))}
+            </nav>
+          )}
           <RealAdmin search={search} userId={user.id} section={section} navigate={navigate} />
         </main>
       </div>
