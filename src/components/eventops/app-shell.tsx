@@ -164,7 +164,7 @@ export function AppShell({
             ) : module === "settings" ? (
               <SettingsWorkspace user={user} />
             ) : module === "documents" ? (
-              <DocumentsWorkspace organizationId={orgId} userId={user.id} />
+              <DocumentsWorkspace organizationId={orgId} userId={user.id} search={search} />
             ) : module === "analytics" || module === "intelligence" ? (
               <AnalyticsWorkspace
                 organizationId={orgId}

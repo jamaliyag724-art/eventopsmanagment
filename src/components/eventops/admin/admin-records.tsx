@@ -19,8 +19,16 @@ import {
 import { adminRecordSections, type AdminRecordKey } from "@/lib/admin-records.config";
 import { listPlatformRecords } from "@/lib/admin-records.functions";
 
-export function AdminRecords({ search, userId }: { search: string; userId: string }) {
-  const [resource, setResource] = useState<AdminRecordKey>("events");
+export function AdminRecords({
+  search,
+  userId,
+  initialResource = "events",
+}: {
+  search: string;
+  userId: string;
+  initialResource?: AdminRecordKey;
+}) {
+  const [resource, setResource] = useState<AdminRecordKey>(initialResource);
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState(search.trim());
   const [selected, setSelected] = useState<Record<string, string> | null>(null);

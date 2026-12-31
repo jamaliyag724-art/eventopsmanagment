@@ -1,4 +1,5 @@
 import { AdminRecords } from "./admin-records";
+import { AdminStorage } from "./admin-storage";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getAdminData, administer, getPublicTraffic } from "@/lib/project.functions";
@@ -56,6 +57,7 @@ export function RealAdmin({ search, userId }: { search: string; userId: string }
                 "Users",
                 "Organizations",
                 "All records",
+                "Documents",
                 "Enquiries",
                 "Demo billing",
                 "Traffic",
@@ -71,6 +73,8 @@ export function RealAdmin({ search, userId }: { search: string; userId: string }
             </div>
             {tab === "All records" ? (
               <AdminRecords search={search} userId={userId} />
+            ) : tab === "Documents" ? (
+              <AdminStorage search={search} userId={userId} />
             ) : (
               <div className={panel + " space-y-3"}>
                 <p className="text-xs text-muted-foreground">
