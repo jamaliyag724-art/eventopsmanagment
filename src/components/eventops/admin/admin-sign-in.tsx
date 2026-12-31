@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 import { getCurrentUser } from "@/lib/auth.functions";
+import { signOutCurrentSession } from "@/lib/session.functions";
 
 export function AdminSignIn() {
   const cache = useQueryClient();
@@ -41,7 +42,7 @@ export function AdminSignIn() {
     } catch {
       if (signedIn && !allowed) {
         try {
-          await authClient.signOut();
+          await signOutCurrentSession();
         } catch {
           /* Server-side role checks still deny access. */
         }

@@ -1,11 +1,11 @@
 import type { Dispatch, SetStateAction } from "react";
 import { ChevronDown, ChevronRight, Bell, Menu, Search } from "lucide-react";
 import { toast } from "sonner";
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CurrentUserContext } from "@/lib/auth.functions";
 import { listActivity } from "@/lib/project.functions";
-import { authClient } from "@/lib/auth-client";
+import { signOutCurrentSession } from "@/lib/session.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -37,8 +37,7 @@ export function Topbar({
   setNotificationsOpen,
 }: TopbarProps) {
   const navigate = useNavigate();
-  const router = useRouter(),
-    cache = useQueryClient();
+  const cache = useQueryClient();
   const activity = useQuery({
     queryKey: ["tenant", user.activeOrganizationId, user.id, "activity"],
     queryFn: () => listActivity(),
@@ -54,15 +53,14 @@ export function Topbar({
       .join("") || "U";
 
   async function handleSignOut() {
-    const result = await authClient.signOut();
-    if (result.error) {
-      toast.error(result.error.message || "Could not sign out. Please try again.");
-      return;
+    try {
+      const result = await signOutCurrentSession();
+      if (!result.success) throw new Error("Unable to sign out.");
+      cache.clear();
+      window.location.replace("/login");
+    } catch {
+      toast.error("Could not sign out. Please try again.");
     }
-    cache.clear();
-    toast.success("You have been signed out.");
-    await navigate({ to: "/login" });
-    await router.invalidate();
   }
 
   return (
