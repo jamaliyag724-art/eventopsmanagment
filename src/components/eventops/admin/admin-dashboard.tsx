@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { LogOut, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import type { CurrentUserContext } from "@/lib/auth.functions";
-import { authClient } from "@/lib/auth-client";
+import { signOutCurrentSession } from "@/lib/session.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RealAdmin } from "./real-admin";
@@ -20,8 +20,8 @@ export function AdminDashboard({ user }: { user: CurrentUserContext }) {
     leaving.current = true;
     setBusy(true);
     try {
-      const result = await authClient.signOut();
-      if (result.error) throw new Error("Unable to sign out.");
+      const result = await signOutCurrentSession();
+      if (!result.success) throw new Error("Unable to sign out.");
       cache.clear();
       window.location.replace("/admin");
     } catch {
