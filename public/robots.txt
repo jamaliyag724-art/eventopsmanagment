@@ -1,8 +1,4 @@
 User-agent: *
 Allow: /
-Disallow: /app
-Disallow: /admin
 Disallow: /api/
-Disallow: /login
-Disallow: /signup
 Sitemap: https://utsav-alpha-one.vercel.app/sitemap.xml

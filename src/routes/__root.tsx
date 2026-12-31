@@ -9,10 +9,11 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { RouteLoadingSkeleton } from "@/components/eventops/route-loading-skeleton";
 
+import { isPublicPath } from "@/lib/public-seo";
 import { recordPublicPageView } from "@/lib/project.functions";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -88,27 +89,10 @@ export const Route = createRootRouteWithContext<{
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
 
-      { title: "Utsav | From Vision to Celebration" },
-
-      {
-        name: "description",
-        content:
-          "Utsav is an event operations management platform that brings event planning, teams, vendors, budgets and execution together in one workspace.",
-      },
-
+      { title: "Utsav | Event Operations Workspace" },
+      { name: "description", content: "Utsav event operations management workspace." },
       { name: "author", content: "Utsav" },
-
-      {
-        property: "og:title",
-        content: "Utsav | From Vision to Celebration",
-      },
-      {
-        property: "og:description",
-        content: "One workspace to plan, organize, execute and analyze every event.",
-      },
-      { property: "og:type", content: "website" },
-
-      { name: "twitter:card", content: "summary_large_image" },
+      { name: "theme-color", content: "#f4eee3" },
     ],
 
     links: [
@@ -163,43 +147,23 @@ function RootComponent() {
     select: (state) => state.location.pathname,
   });
   const workspaceRoute = pathname.startsWith("/app") || pathname.startsWith("/admin");
-  const publicRoute = [
-    "/",
-    "/features",
-    "/solutions",
-    "/pricing",
-    "/about",
-    "/contact",
-    "/login",
-    "/signup",
-    "/privacy",
-    "/terms",
-    "/cookies",
-  ].includes(pathname);
-
+  const publicRoute = isPublicPath(pathname) || pathname === "/login" || pathname === "/signup";
+  const lastRecorded = useRef<string | null>(null);
   useEffect(() => {
+    if (lastRecorded.current !== pathname) lastRecorded.current = null;
     if (
-      import.meta.env["VITE_UTSAV_ENABLE_TRAFFIC"] === "true" &&
-      publicRoute &&
-      pathname !== "/login" &&
-      pathname !== "/signup"
-    ) {
-      void recordPublicPageView({
-        data: {
-          path: pathname as
-            | "/"
-            | "/features"
-            | "/solutions"
-            | "/pricing"
-            | "/about"
-            | "/contact"
-            | "/privacy"
-            | "/terms"
-            | "/cookies",
-        },
-      }).catch(() => undefined);
-    }
-  }, [pathname, publicRoute]);
+      import.meta.env["VITE_UTSAV_ENABLE_TRAFFIC"] !== "true" ||
+      !isPublicPath(pathname) ||
+      lastRecorded.current === pathname
+    )
+      return;
+    // Let the initial render and hydration take priority; do not block navigation.
+    const timer = window.setTimeout(() => {
+      lastRecorded.current = pathname;
+      void recordPublicPageView({ data: { path: pathname } }).catch(() => undefined);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
   return (
     <QueryClientProvider client={queryClient}>
       <div

@@ -92,7 +92,16 @@ function createUtsavAuth() {
       },
     },
     // Demo has no email service; do not claim verification or recovery.
-    rateLimit: { enabled: true, window: 60, max: 100 },
+    rateLimit: {
+      enabled: true,
+      window: 60,
+      max: 100,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 10 },
+        "/sign-up/email": { window: 300, max: 5 },
+        "/change-password": { window: 60, max: 5 },
+      },
+    },
     plugins: [
       organization({
         ac: organizationAccess,
