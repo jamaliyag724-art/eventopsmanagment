@@ -17,5 +17,5 @@ jobs:
       - run: npm run db:validate
       - run: npm run db:generate
       - run: npm run typecheck
-      - run: npm test
+      - run: npm test -- --maxWorkers=1 --no-file-parallelism
       - run: npm run build

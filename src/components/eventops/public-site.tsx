@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -13,6 +13,8 @@ import {
   Wallet,
   Building2,
   Menu,
+  ChevronLeft,
+  ChevronRight,
   X,
   Mail,
   MapPin,
@@ -41,8 +43,8 @@ import {
 
 /**
  * Utsav public website
- * Frontend-only preview. Forms are intentionally demo interactions until
- * the authentication, contact and billing APIs are connected.
+ * Academic demo with database-backed authentication and enquiries.
+ * Billing is simulated.
  */
 
 const photos = {
@@ -81,7 +83,7 @@ const heroSlides = [
     label: "Venues & gatherings",
     alt: "Professionally arranged event venue",
   },
-];
+] as const;
 
 type PublicNavItem = "Platform" | "Solutions" | "Pricing" | "About" | "Contact";
 
@@ -99,6 +101,18 @@ function Brand() {
 
 function PublicNav({ active }: { active?: PublicNavItem }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+        menuButton.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileOpen]);
   const links: { label: PublicNavItem; to: string }[] = [
     { label: "Platform", to: "/features" },
     { label: "Solutions", to: "/solutions" },
@@ -108,7 +122,10 @@ function PublicNav({ active }: { active?: PublicNavItem }) {
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/95">
+      <a className="utsav-skip-link" href="#public-main">
+        Skip to content
+      </a>
       <div className="mx-auto flex h-[70px] max-w-[1320px] items-center justify-between px-5 md:px-8">
         <Brand />
         <nav className="hidden items-center gap-8 lg:flex" aria-label="Main navigation">
@@ -116,6 +133,7 @@ function PublicNav({ active }: { active?: PublicNavItem }) {
             <Link
               key={item.label}
               to={item.to}
+              aria-current={active === item.label ? "page" : undefined}
               className={`text-[13px] transition-colors hover:text-primary ${
                 active === item.label ? "font-semibold text-primary" : "text-muted-foreground"
               }`}
@@ -139,7 +157,9 @@ function PublicNav({ active }: { active?: PublicNavItem }) {
         </div>
         <button
           type="button"
-          className="grid h-10 w-10 place-items-center rounded-md border border-border lg:hidden"
+          ref={menuButton}
+          className="grid h-11 w-11 place-items-center rounded-md border border-border lg:hidden"
+          aria-controls={mobileOpen ? "utsav-mobile-nav" : undefined}
           onClick={() => setMobileOpen((v) => !v)}
           aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={mobileOpen}
@@ -151,6 +171,7 @@ function PublicNav({ active }: { active?: PublicNavItem }) {
         <nav
           className="border-t border-border bg-background px-5 py-4 lg:hidden"
           aria-label="Mobile navigation"
+          id="utsav-mobile-nav"
         >
           <div className="flex flex-col gap-1">
             {links.map((item) => (
@@ -158,6 +179,7 @@ function PublicNav({ active }: { active?: PublicNavItem }) {
                 key={item.label}
                 to={item.to}
                 onClick={() => setMobileOpen(false)}
+                aria-current={active === item.label ? "page" : undefined}
                 className="rounded-md px-3 py-3 text-sm hover:bg-secondary"
               >
                 {item.label}
@@ -176,40 +198,6 @@ function PublicNav({ active }: { active?: PublicNavItem }) {
       )}
     </header>
   );
-}
-
-function usePublicReveal(rootRef: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-    const sections = Array.from(root.querySelectorAll<HTMLElement>("[data-utsav-reveal]"));
-    if (!sections.length) return;
-
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion || !("IntersectionObserver" in window)) {
-      sections.forEach((section) => section.classList.add("utsav-reveal-visible"));
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          entry.target.classList.add("utsav-reveal-visible");
-          observer.unobserve(entry.target);
-        });
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -42px 0px" },
-    );
-
-    sections.forEach((section, index) => {
-      section.classList.add("utsav-reveal");
-      section.style.setProperty("--utsav-reveal-delay", `${(index % 3) * 75}ms`);
-      observer.observe(section);
-    });
-
-    return () => observer.disconnect();
-  }, [rootRef]);
 }
 
 function WelcomeExperience() {
@@ -427,19 +415,8 @@ function Eyebrow({ children }: { children: ReactNode }) {
 
 function Home() {
   const [activeHeroSlide, setActiveHeroSlide] = useState(0);
-  const [isHeroPaused, setIsHeroPaused] = useState(false);
+  const activeSlide = heroSlides[activeHeroSlide] ?? heroSlides[0];
   const mainRef = useRef<HTMLElement>(null);
-  usePublicReveal(mainRef);
-
-  useEffect(() => {
-    if (isHeroPaused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    const intervalId = window.setInterval(() => {
-      setActiveHeroSlide((current) => (current + 1) % heroSlides.length);
-    }, 5000);
-
-    return () => window.clearInterval(intervalId);
-  }, [isHeroPaused]);
 
   const highlights = [
     {
@@ -469,6 +446,8 @@ function Home() {
       <div className="utsav-public utsav-public-marketing">
         <PublicNav />
         <main
+          id="public-main"
+          tabIndex={-1}
           ref={mainRef}
           className="utsav-public-main utsav-public-marketing-main"
           data-public-page="home"
@@ -492,11 +471,11 @@ function Home() {
               <div data-utsav-stagger className="relative z-10">
                 <Eyebrow>संकल्प से उत्सव तक · Rooted in India. Built for every gathering.</Eyebrow>
                 <h1 className="mt-5 max-w-[650px] text-[42px] font-semibold leading-[1.04] tracking-[-1.7px] sm:text-[50px] md:text-[56px] lg:text-[64px]">
-                  Har event ka har detail, <span className="text-primary">ek hi jagah.</span>
+                  Every event. Every detail. <span className="text-primary">One workspace.</span>
                 </h1>
                 <p className="mt-6 max-w-[540px] text-sm leading-7 text-muted-foreground md:text-base">
-                  Plan with clarity. Coordinate with confidence. Utsav brings your people, partners,
-                  budgets and run-of-show together — taaki aap har moment par focus kar sakein.
+                  Manage event planning, tasks, vendors, budgets and live operations together. From
+                  the first brief to the final celebration, keep your team in sync.
                 </p>
                 <p className="mt-4 inline-flex items-center gap-2 text-[10px] font-medium tracking-[0.04em] text-[#87603f]">
                   <span className="h-px w-7 bg-[#b16a45]" />
@@ -505,11 +484,11 @@ function Home() {
                 <div className="mt-8 flex flex-wrap gap-3">
                   <Button asChild className="h-11 rounded-sm px-5 text-xs">
                     <Link to="/signup">
-                      Apna Utsav shuru karein <ArrowRight className="ml-2 h-4 w-4" />
+                      Start your free demo <ArrowRight className="ml-2 h-4 w-4" />
                     </Link>
                   </Button>
                   <Button asChild variant="outline" className="h-11 rounded-sm px-5 text-xs">
-                    <Link to="/features">Platform dekhein</Link>
+                    <Link to="/features">Explore the platform</Link>
                   </Button>
                 </div>
                 <div className="mt-9 flex flex-wrap gap-x-6 gap-y-2 text-[10px] text-muted-foreground">
@@ -530,43 +509,22 @@ function Home() {
                 role="region"
                 aria-label="Utsav event formats showcase"
                 aria-roledescription="carousel"
-                onMouseEnter={() => setIsHeroPaused(true)}
-                onMouseLeave={() => setIsHeroPaused(false)}
-                onFocusCapture={() => setIsHeroPaused(true)}
-                onBlurCapture={(event) => {
-                  const nextTarget = event.relatedTarget;
-                  if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) {
-                    setIsHeroPaused(false);
-                  }
-                }}
               >
                 <div className="utsav-hero-glow absolute -inset-5 rounded-full bg-primary/10 blur-3xl" />
                 <div
-                  className="relative overflow-hidden rounded-sm border border-[#b88b5a]/45 bg-[#fffaf1] p-2 shadow-[0_22px_55px_rgba(75,49,29,0.18)]"
-                  aria-label="A rotating showcase of Indian event formats"
+                  className="relative overflow-hidden rounded-2xl border border-[#b88b5a]/45 bg-[#fffaf1] p-2 shadow-[0_22px_55px_rgba(75,49,29,0.18)]"
+                  aria-label="Showcase of Indian event formats"
                 >
                   <div className="relative h-[300px] overflow-hidden bg-[#e8dfd1] sm:h-[360px] md:h-[400px] lg:h-[440px]">
-                    {heroSlides.map((slide, index) => (
-                      <img
-                        key={slide.label}
-                        src={slide.image}
-                        alt={slide.alt}
-                        width={1280}
-                        height={720}
-                        decoding="async"
-                        onError={(event) => {
-                          event.currentTarget.style.visibility = "hidden";
-                        }}
-                        loading={index === 0 ? "eager" : "lazy"}
-                        fetchPriority={index === 0 ? "high" : "auto"}
-                        data-utsav-hero={index === 0 ? "true" : undefined}
-                        className={`utsav-hero-image absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ease-in-out ${
-                          activeHeroSlide === index
-                            ? "utsav-hero-image-active opacity-100"
-                            : "opacity-0"
-                        }`}
-                      />
-                    ))}
+                    <img
+                      key={activeSlide.image}
+                      src={activeSlide.image}
+                      alt={activeSlide.alt}
+                      decoding="async"
+                      loading="eager"
+                      fetchPriority={activeHeroSlide === 0 ? "high" : "auto"}
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#211b17]/65 via-transparent to-[#211b17]/10" />
                     <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 md:bottom-7 md:left-7 md:right-7">
                       <div className="min-w-0 text-white">
@@ -578,49 +536,51 @@ function Home() {
                         </p>
                       </div>
                       <div
-                        className="flex shrink-0 items-center gap-1.5"
-                        aria-label="Hero slideshow controls"
+                        className="flex shrink-0 items-center gap-2"
+                        aria-label="Event photo controls"
                       >
-                        {heroSlides.map((slide, index) => (
-                          <button
-                            key={slide.label}
-                            type="button"
-                            onClick={() => setActiveHeroSlide(index)}
-                            aria-label={`Show ${slide.label}`}
-                            aria-current={activeHeroSlide === index ? "true" : undefined}
-                            className={`h-1.5 rounded-full transition-all duration-300 ${
-                              activeHeroSlide === index
-                                ? "w-7 bg-white"
-                                : "w-1.5 bg-white/55 hover:bg-white/85"
-                            }`}
-                          />
-                        ))}
+                        <button
+                          className="utsav-carousel-control"
+                          type="button"
+                          aria-label="Previous event format"
+                          onClick={() =>
+                            setActiveHeroSlide(
+                              (i) => (i + heroSlides.length - 1) % heroSlides.length,
+                            )
+                          }
+                        >
+                          <ChevronLeft className="h-5 w-5" />
+                        </button>
+                        <button
+                          className="utsav-carousel-control"
+                          type="button"
+                          aria-label="Next event format"
+                          onClick={() => setActiveHeroSlide((i) => (i + 1) % heroSlides.length)}
+                        >
+                          <ChevronRight className="h-5 w-5" />
+                        </button>
                       </div>
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 pt-2">
-                    {[
-                      ["01", "Plan"],
-                      ["02", "Coordinate"],
-                      ["03", "Deliver"],
-                    ].map(([number, label]) => (
-                      <div
-                        key={number}
-                        className="border border-[#e8d4b7]/60 bg-[#f3eee3] px-3 py-2.5"
-                      >
-                        <p className="text-[9px] text-[#87603f]">{number}</p>
-                        <p className="mt-1 text-xs font-semibold text-[#342a22]">{label}</p>
-                      </div>
-                    ))}
+                  <div className="flex flex-wrap items-center justify-between gap-1 px-3 py-2">
+                    <span className="text-xs text-muted-foreground" aria-live="polite">
+                      {activeSlide.label} · {activeHeroSlide + 1} of {heroSlides.length}
+                    </span>
+                    <div className="flex gap-1" aria-label="Choose event format">
+                      {heroSlides.map((slide, index) => (
+                        <button
+                          key={slide.label}
+                          type="button"
+                          aria-label={`Show ${slide.label}`}
+                          aria-current={activeHeroSlide === index ? "true" : undefined}
+                          onClick={() => setActiveHeroSlide(index)}
+                          className="utsav-carousel-dot"
+                        >
+                          <span />
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-                <div className="absolute -left-5 top-8 hidden max-w-[180px] border border-border bg-background p-4 shadow-lg sm:block">
-                  <div className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-primary" />
-                    <span className="text-[10px] text-muted-foreground">Operations overview</span>
-                  </div>
-                  <p className="mt-2 text-xl font-semibold">One view.</p>
-                  <p className="text-[10px] text-muted-foreground">The whole event, connected.</p>
                 </div>
               </div>
             </div>
@@ -637,17 +597,16 @@ function Home() {
                 what is planned, who owns it and what needs attention.
               </p>
             </div>
-            <div
-              data-utsav-stagger
-              className="mt-10 grid border-l border-t border-border sm:grid-cols-2 lg:grid-cols-4"
-            >
-              {highlights.map(({ icon: Icon, title, body }, i) => (
-                <article key={title} className="border-b border-r border-border p-5 md:p-6">
+            <div data-utsav-stagger className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {highlights.map(({ icon: Icon, title, body }) => (
+                <article
+                  key={title}
+                  className="utsav-highlight-card rounded-xl border border-border bg-background p-6 md:p-7"
+                >
                   <span className="grid h-10 w-10 place-items-center rounded-sm bg-secondary text-primary">
                     <Icon className="h-[18px] w-[18px]" />
                   </span>
-                  <p className="mt-7 text-[10px] text-muted-foreground">0{i + 1}</p>
-                  <h3 className="mt-1 text-base font-semibold">{title}</h3>
+                  <h3 className="mt-5 text-base font-semibold">{title}</h3>
                   <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{body}</p>
                 </article>
               ))}
@@ -789,6 +748,41 @@ function Home() {
             </div>
           </section>
 
+          <section className="mx-auto grid max-w-[1320px] gap-8 px-5 py-14 md:grid-cols-[0.85fr_1.15fr] md:px-8 md:py-20">
+            <div>
+              <h2 className="text-3xl font-semibold md:text-4xl">Before you get started</h2>
+              <p className="mt-4 max-w-sm text-sm leading-7 text-muted-foreground">
+                Explore the demo with sample event data before using a workspace.
+              </p>
+            </div>
+            <div className="divide-y divide-border rounded-xl border border-border bg-background px-5">
+              {[
+                [
+                  "Who is Utsav for?",
+                  "Event planners, coordinators and student teams managing conferences, weddings, festivals and exhibitions.",
+                ],
+                [
+                  "Does the demo charge money?",
+                  "No. Plans and payments are simulated, and no card or bank details are required.",
+                ],
+                [
+                  "Can teams store event files?",
+                  "Yes. Workspaces support private demo document uploads with size and storage limits. Use sample files, not confidential records.",
+                ],
+                [
+                  "How do I access the workspace?",
+                  "Create an account with your own credentials, then sign in to your workspace. The administrator area is restricted to authorized platform administrators.",
+                ],
+              ].map(([question, answer]) => (
+                <details key={question} className="py-4">
+                  <summary className="cursor-pointer py-2 text-sm font-semibold">
+                    {question}
+                  </summary>
+                  <p className="pb-2 text-sm leading-7 text-muted-foreground">{answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
           <section data-utsav-reveal className="bg-foreground text-background">
             <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-6 px-5 py-12 md:px-8 md:py-16">
               <div>
@@ -926,7 +920,6 @@ const pageContent: Record<
 export function PublicContentPage({ page }: { page: "features" | "solutions" | "about" }) {
   const content = pageContent[page];
   const mainRef = useRef<HTMLElement>(null);
-  usePublicReveal(mainRef);
   const icons = [ClipboardList, Wallet, Users, Clock3, Building2, ShieldCheck];
   return (
     <>
@@ -935,6 +928,8 @@ export function PublicContentPage({ page }: { page: "features" | "solutions" | "
           active={page === "features" ? "Platform" : page === "solutions" ? "Solutions" : "About"}
         />
         <main
+          id="public-main"
+          tabIndex={-1}
           ref={mainRef}
           className="utsav-public-main utsav-public-marketing-main"
           data-public-page={page}
@@ -1271,7 +1266,6 @@ function ContentPageShowcase({ page }: { page: "features" | "solutions" | "about
 
 export function PricingPage() {
   const mainRef = useRef<HTMLElement>(null);
-  usePublicReveal(mainRef);
   const plans = [
     {
       name: "Free",
@@ -1300,6 +1294,8 @@ export function PricingPage() {
       <div className="utsav-public utsav-public-marketing">
         <PublicNav active="Pricing" />
         <main
+          id="public-main"
+          tabIndex={-1}
           ref={mainRef}
           className="utsav-public-main utsav-public-marketing-main"
           data-public-page="pricing"
@@ -1324,13 +1320,13 @@ export function PricingPage() {
           </section>
           <section
             data-utsav-reveal
-            className="mx-auto grid max-w-[1320px] gap-0 px-5 py-12 md:grid-cols-3 md:px-8 md:py-16"
+            className="mx-auto grid max-w-[1320px] gap-4 px-5 py-12 md:grid-cols-3 md:px-8 md:py-16"
           >
             <div data-utsav-stagger className="contents">
               {plans.map((plan, i) => (
                 <article
                   key={plan.name}
-                  className={`border border-border p-6 md:p-7 ${i === 1 ? "bg-secondary/50" : "bg-background"}`}
+                  className={`rounded-xl border border-border p-6 md:p-7 ${i === 1 ? "bg-secondary/50" : "bg-background"}`}
                 >
                   {i === 1 && (
                     <p className="mb-4 text-[9px] font-semibold uppercase tracking-[0.14em] text-primary">
@@ -1395,10 +1391,12 @@ export function PricingPage() {
 export function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
-  usePublicReveal(mainRef);
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sendingRef.current || submitted) return;
+    sendingRef.current = true;
     const f = new FormData(event.currentTarget);
     setSending(true);
     try {
@@ -1409,13 +1407,15 @@ export function ContactPage() {
           company: String(f.get("company") ?? ""),
           phone: String(f.get("phone") ?? ""),
           message: String(f.get("message") ?? ""),
+          website: String(f.get("website") ?? ""),
         },
       });
       setSubmitted(true);
       toast.success("Enquiry submitted.");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not submit enquiry.");
+    } catch {
+      toast.error("Could not submit enquiry. Check the details or try again later.");
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }
@@ -1424,6 +1424,8 @@ export function ContactPage() {
       <div className="utsav-public utsav-public-marketing">
         <PublicNav active="Contact" />
         <main
+          id="public-main"
+          tabIndex={-1}
           ref={mainRef}
           className="utsav-public-main utsav-public-marketing-main bg-secondary/40"
           data-public-page="contact"
@@ -1460,7 +1462,7 @@ export function ContactPage() {
             </div>
             <form
               onSubmit={handleSubmit}
-              className="utsav-contact-card border border-border bg-background p-6 md:p-9"
+              className="utsav-contact-card rounded-2xl border border-border bg-background p-6 md:p-9"
             >
               <h2 className="text-xl font-semibold">Request a conversation</h2>
               <p className="mt-2 text-xs text-muted-foreground">
@@ -1469,7 +1471,15 @@ export function ContactPage() {
               <div className="mt-7 grid gap-4 sm:grid-cols-2">
                 <label className="text-xs font-medium">
                   Full name
-                  <Input required name="name" placeholder="Your name" className="mt-2 rounded-sm" />
+                  <Input
+                    required
+                    name="name"
+                    autoComplete="name"
+                    minLength={2}
+                    maxLength={120}
+                    placeholder="Your name"
+                    className="mt-2 rounded-sm"
+                  />
                 </label>
                 <label className="text-xs font-medium">
                   Work email
@@ -1477,6 +1487,8 @@ export function ContactPage() {
                     required
                     type="email"
                     name="email"
+                    autoComplete="email"
+                    maxLength={160}
                     placeholder="you@company.com"
                     className="mt-2 rounded-sm"
                   />
@@ -1485,23 +1497,40 @@ export function ContactPage() {
                   Company / team
                   <Input
                     name="company"
+                    autoComplete="organization"
+                    maxLength={160}
                     placeholder="Organization name"
                     className="mt-2 rounded-sm"
                   />
                 </label>
                 <label className="text-xs font-medium">
                   Phone (optional)
-                  <Input name="phone" placeholder="+91" className="mt-2 rounded-sm" />
+                  <Input
+                    name="phone"
+                    type="tel"
+                    autoComplete="tel"
+                    maxLength={40}
+                    placeholder="+91"
+                    className="mt-2 rounded-sm"
+                  />
                 </label>
                 <label className="text-xs font-medium sm:col-span-2">
                   What do you organize?
                   <Textarea
                     required
                     name="message"
+                    minLength={5}
+                    maxLength={2000}
                     placeholder="Conferences, festivals, corporate events..."
                     rows={4}
                     className="mt-2 rounded-sm"
                   />
+                </label>
+              </div>
+              <div hidden aria-hidden="true">
+                <label>
+                  Leave this field empty
+                  <input name="website" tabIndex={-1} autoComplete="off" />
                 </label>
               </div>
               <Button
@@ -1552,7 +1581,6 @@ function AuthPageForm({
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
-  usePublicReveal(mainRef);
 
   function createOrganizationSlug(name: string) {
     const normalized =

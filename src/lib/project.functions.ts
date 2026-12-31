@@ -1,6 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getPrisma } from "./db";
+import { PUBLIC_PATHS } from "./public-seo";
+import {
+  contactEnquirySchema,
+  CONTACT_EMAIL_HOURLY_CAP,
+  CONTACT_GLOBAL_HOURLY_CAP,
+  TRAFFIC_PATH_DAILY_CAP,
+} from "./public-guardrails";
 import {
   requireTenantContext,
   requireOrganizationRole,
@@ -12,32 +19,21 @@ import {
 const id = z.string().min(1).max(160);
 const money = { FREE: 0, TEAM: 999, STUDIO: 2499 } as const;
 export const submitContactEnquiry = createServerFn({ method: "POST" })
-  .inputValidator((x: unknown) =>
-    z
-      .object({
-        name: z.string().trim().min(2).max(120),
-        email: z
-          .string()
-          .trim()
-          .email()
-          .max(160)
-          .transform((x) => x.toLowerCase()),
-        company: z.string().trim().max(160),
-        phone: z.string().trim().max(40),
-        message: z.string().trim().min(5).max(2000),
-      })
-      .strict()
-      .parse(x),
-  )
+  .inputValidator((x: unknown) => contactEnquirySchema.parse(x))
   .handler(async ({ data }) => {
     const db = getPrisma();
+    const { website, ...enquiry } = data;
+    if (website) throw new Error("Could not submit enquiry.");
     await db.$transaction(
       async (tx) => {
-        const count = await tx.contactEnquiry.count({
-          where: { email: data.email, createdAt: { gte: new Date(Date.now() - 3600000) } },
-        });
-        if (count >= 3) throw new Error("Too many enquiries. Try again later.");
-        await tx.contactEnquiry.create({ data });
+        const createdAt = { gte: new Date(Date.now() - 3600000) };
+        const [count, total] = await Promise.all([
+          tx.contactEnquiry.count({ where: { email: enquiry.email, createdAt } }),
+          tx.contactEnquiry.count({ where: { createdAt } }),
+        ]);
+        if (count >= CONTACT_EMAIL_HOURLY_CAP || total >= CONTACT_GLOBAL_HOURLY_CAP)
+          throw new Error("Too many enquiries. Try again later.");
+        await tx.contactEnquiry.create({ data: enquiry });
       },
       { isolationLevel: "Serializable" },
     );
@@ -261,23 +257,12 @@ export const administer = createServerFn({ method: "POST" })
     return { success: true };
   });
 // Optional aggregate traffic counter. It does not use cookies or visitor identifiers.
-const publicPages = [
-  "/",
-  "/features",
-  "/solutions",
-  "/pricing",
-  "/about",
-  "/contact",
-  "/privacy",
-  "/terms",
-  "/cookies",
-] as const;
 let trafficMinute = 0,
   trafficWrites = 0;
 export const recordPublicPageView = createServerFn({ method: "POST" })
   .inputValidator((x: unknown) =>
     z
-      .object({ path: z.enum(publicPages) })
+      .object({ path: z.enum(PUBLIC_PATHS) })
       .strict()
       .parse(x),
   )
@@ -291,11 +276,14 @@ export const recordPublicPageView = createServerFn({ method: "POST" })
     if (trafficWrites++ >= 100) return { enabled: true };
     const day = new Date();
     day.setUTCHours(0, 0, 0, 0);
-    await getPrisma().publicPageView.upsert({
-      where: { day_path: { day, path: data.path } },
-      create: { day, path: data.path, views: 1 },
-      update: { views: { increment: 1 } },
-    });
+    // Atomic ceiling across serverless instances. Parameters are bound, never interpolated SQL.
+    await getPrisma().$executeRaw`
+      INSERT INTO "public_page_view" ("day", "path", "views")
+      VALUES (${day}::date, ${data.path}, 1)
+      ON CONFLICT ("day", "path") DO UPDATE
+      SET "views" = "public_page_view"."views" + 1
+      WHERE "public_page_view"."views" < ${TRAFFIC_PATH_DAILY_CAP}
+    `;
     return { enabled: true };
   });
 export const getPublicTraffic = createServerFn({ method: "GET" }).handler(async () => {

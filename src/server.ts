@@ -1,6 +1,7 @@
 import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
+import { secureResponse } from "./lib/response-security";
 import { renderErrorPage } from "./lib/error-page";
 
 type ServerEntry = {
@@ -53,20 +54,17 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
-      const headers = new Headers(normalized.headers);
-      // Dynamic SSR and server-function responses must not be shared by a CDN.
-      headers.set("Cache-Control", "private, no-store");
-      return new Response(normalized.body, {
-        status: normalized.status,
-        statusText: normalized.statusText,
-        headers,
-      });
+      return secureResponse(request, normalized, process.env["VERCEL_ENV"]);
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return secureResponse(
+        request,
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+        process.env["VERCEL_ENV"],
+      );
     }
   },
 };

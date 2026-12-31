@@ -779,3 +779,46 @@
 @media (prefers-reduced-motion: reduce) {
   .app-frame *, .utsav-public * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Final demo release: readable on first paint, no continuous marketing motion.
+   App and platform admin styling is intentionally unchanged. */
+.utsav-public-route-stage main,
+.utsav-hero-glow,
+.utsav-hero-image-active,
+.utsav-product-preview,
+.utsav-preview-progress,
+.utsav-public-main .utsav-reveal-visible [data-utsav-stagger] > * {
+  animation: none;
+}
+.utsav-public-main .utsav-reveal {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+.utsav-public-marketing-main { scroll-margin-top: 84px; }
+.utsav-public .utsav-skip-link {
+  position: absolute; left: 12px; top: 8px; z-index: 60;
+  padding: 12px 16px; background: #fffaf2; color: #763820;
+  border: 2px solid currentColor; border-radius: 6px;
+  transform: translateY(-180%);
+}
+.utsav-public .utsav-skip-link:focus { transform: none; }
+.utsav-public :focus-visible { outline: 2px solid #9c492c; outline-offset: 3px; }
+.utsav-public .utsav-carousel-control {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  color: white; background: rgba(35,25,18,.72); border: 1px solid rgba(255,255,255,.55);
+  border-radius: 50%;
+}
+.utsav-public .utsav-carousel-control:focus-visible { outline-color: white; }
+.utsav-public .utsav-carousel-control:hover { background: #763820; }
+.utsav-public .utsav-carousel-dot { display:grid; place-items:center; width:28px; height:36px; }
+.utsav-public .utsav-carousel-dot span { width:8px; height:8px; border-radius:100%; background:#baaa98; }
+.utsav-public .utsav-carousel-dot[aria-current="true"] span { width:19px; background:#9c492c; border-radius: 10px; }
+.utsav-public .utsav-highlight-card { box-shadow: 0 8px 28px rgba(72,48,28,.05); }
+.utsav-public .utsav-highlight-card:hover { border-color: #bb906a; box-shadow: 0 14px 30px rgba(72,48,28,.09); }
+.utsav-public .utsav-contact-card:focus-within { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .utsav-public-main [data-utsav-stagger] > article:hover,
+  .utsav-public-main [data-utsav-stagger] > div:hover,
+  .utsav-public .utsav-about-showcase img:hover { transform: none; }
+}
