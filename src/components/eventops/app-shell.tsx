@@ -233,7 +233,7 @@ function Stat({
   tone?: string;
 }) {
   return (
-    <div className="group rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_12px_rgba(38,32,24,0.035)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(38,32,24,0.07)]">
+    <div className="u3-stat group rounded-xl border border-border/80 bg-card p-4 shadow-[0_2px_12px_rgba(38,32,24,0.035)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(38,32,24,0.07)]">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
         <span
@@ -343,45 +343,18 @@ function Overview({
 
   return (
     <div className="space-y-7">
-      <section className="relative isolate overflow-hidden rounded-2xl bg-[#292b25] px-6 py-7 text-white shadow-[0_14px_40px_rgba(35,32,25,0.12)] md:px-8 md:py-9">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_82%_20%,rgba(190,132,91,0.34),transparent_42%),linear-gradient(110deg,rgba(24,27,23,0.98),rgba(47,48,40,0.9))]" />
-        <div className="absolute -right-10 -top-24 -z-10 h-72 w-72 rounded-full border border-white/10" />
-        <div className="absolute -right-1 -top-16 -z-10 h-56 w-56 rounded-full border border-white/10" />
-        <div className="max-w-2xl">
-          <p className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#e0b99b]">
-            <Sparkles className="h-3.5 w-3.5" /> {formatToday()} · Workspace overview
-          </p>
-          <h1 className="max-w-xl text-[28px] font-semibold leading-[1.12] tracking-[-1px] md:text-[38px]">
-            Every detail, moving in the right direction.
-          </h1>
-          <p className="mt-3 max-w-lg text-[13px] leading-relaxed text-white/65">
-            Your event portfolio at a glance. See what is approaching, what is progressing, and what
-            needs your attention.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <NewEventDialog onCreated={loadOverview} />
-            <span className="text-[10px] text-white/45">
-              {loading ? "Loading live workspace data…" : "Live organization data"}
-            </span>
-          </div>
-        </div>
-        <div className="mt-8 grid max-w-xl grid-cols-3 gap-3 border-t border-white/15 pt-5 md:mt-0 md:absolute md:bottom-8 md:right-8 md:w-[310px] md:border-l md:border-t-0 md:pl-6">
-          <div>
-            <p className="text-[10px] text-white/50">Upcoming</p>
-            <p className="mt-1 text-2xl font-semibold">{metrics?.upcomingEvents ?? "—"}</p>
-          </div>
-          <div>
-            <p className="text-[10px] text-white/50">Active tasks</p>
-            <p className="mt-1 text-2xl font-semibold">{metrics?.activeTasks ?? "—"}</p>
-          </div>
-          <div>
-            <p className="text-[10px] text-white/50">Approvals</p>
-            <p className="mt-1 text-2xl font-semibold">{metrics?.pendingApprovals ?? "—"}</p>
-          </div>
-        </div>
-      </section>
-
-      {loadError && (
+      <section className="u3-overview">
+<div><p className="u3-date">{formatToday()}</p>
+<h1>{metrics?.totalEvents===0?"Plan your first event":"Workspace overview"}</h1>
+<p>{loading?"Loading your workspace…":loadError?"Workspace data is unavailable.":metrics?.totalEvents===0?"Create an event, then add tasks, vendors and a budget. Use sample data in this demo.":metrics?.totalTasks ? metrics.doneTasks+" of "+metrics.totalTasks+" tasks complete across your events.":"Open Planning to add tasks and assign responsibilities."}</p>
+<div className="u3-shortcuts"><NewEventDialog onCreated={loadOverview}/>
+<Link to="/app/$module" params={{module:"planning"}}>Planning</Link>
+<Link to="/app/$module" params={{module:"finance"}}>Finance</Link>
+<Link to="/app/$module" params={{module:"documents"}}>Documents</Link></div></div>
+{metrics&&metrics.totalTasks>0&&<div className="u3-completion"><strong>{completionRate}%</strong>Tasks complete<progress value={completionRate} max={100} aria-label="Tasks complete"/></div>}
+</section>
+{metrics&&<details className="i-guide" open={!metrics.totalEvents}><summary>Getting started · {Number(metrics.totalEvents>0)+Number(metrics.totalTasks>0)} of 2 milestones</summary><div>{[["events","Create your event",metrics.totalEvents],["planning","Assign your first task",metrics.totalTasks]].map(([module,label,count])=><Link key={String(module)} to="/app/$module" params={{module:String(module)}}>{count?"✓":"○"} {label} →</Link>)}<Link to="/app/$module" params={{module:"finance"}}>Review your expenses →</Link></div></details>}
+{loadError && (
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
           <p className="font-semibold">Could not load live overview data</p>
           <p className="mt-1 text-muted-foreground">{loadError}</p>
@@ -399,39 +372,39 @@ function Overview({
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <Stat
           label="Total events"
-          value={loading ? "—" : String(metrics?.totalEvents ?? 0)}
+          value={loading || !metrics ? "—" : String(metrics?.totalEvents ?? 0)}
           delta="In this workspace"
           icon={CalendarDays}
         />
         <Stat
           label="Upcoming"
-          value={loading ? "—" : String(metrics?.upcomingEvents ?? 0)}
+          value={loading || !metrics ? "—" : String(metrics?.upcomingEvents ?? 0)}
           delta="Scheduled ahead"
           icon={CalendarDays}
           tone="accent"
         />
         <Stat
           label="Active tasks"
-          value={loading ? "—" : String(metrics?.activeTasks ?? 0)}
+          value={loading || !metrics ? "—" : String(metrics?.activeTasks ?? 0)}
           delta="Not yet completed"
           icon={ClipboardList}
         />
         <Stat
           label="Total budget"
-          value={loading ? "—" : formatCompactINR(metrics?.totalBudget ?? 0)}
+          value={loading || !metrics ? "—" : formatCompactINR(metrics?.totalBudget ?? 0)}
           delta="Across all events"
           icon={Wallet}
         />
         <Stat
           label="Actual expenses"
-          value={loading ? "—" : formatCompactINR(metrics?.actualExpenses ?? 0)}
-          delta={`${(metrics?.budgetUtilization ?? 0).toFixed(1)}% of event budget`}
+          value={loading || !metrics ? "—" : formatCompactINR(metrics?.actualExpenses ?? 0)}
+          delta={metrics ? `${metrics.budgetUtilization.toFixed(1)}% of event budget` : "Across all events"}
           icon={Wallet}
           tone="accent"
         />
         <Stat
           label="Approvals"
-          value={loading ? "—" : String(metrics?.pendingApprovals ?? 0)}
+          value={loading || !metrics ? "—" : String(metrics?.pendingApprovals ?? 0)}
           delta="Submitted expenses"
           icon={Activity}
         />
