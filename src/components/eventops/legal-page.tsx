@@ -19,6 +19,10 @@ const pageContent: Record<
         "Utsav stores account names and emails, password hashes and authentication sessions, workspace membership, event records, enquiries, and uploaded sample documents in PostgreSQL. Do not upload confidential or personal records.",
       ],
       [
+        "Customer requests and proposals",
+        "When the client workflow is enabled, your chosen agency can review your event requirements, contact details, proposed budget and proposal decisions. Requests are not public listings. Only share the information necessary for planning, and use sample information while evaluating the pilot.",
+      ],
+      [
         "Email and sign-in",
         "When enabled, Resend processes email addresses and messages for recovery, verification and enquiry receipts. If you choose Google sign-in, Google shares basic account information with Utsav. A waitlist request includes permission to follow up about the selected plan.",
       ],
@@ -48,6 +52,10 @@ const pageContent: Record<
       [
         "Access and waitlists",
         "Early access is free. A waitlist request is stored as an enquiry so we can contact you about the selected plan. We do not collect payment details or start subscriptions.",
+      ],
+      [
+        "Customer proposal pilot",
+        "Submitting a request does not reserve a venue or vendor. A proposal approval records your decision within Utsav; it does not take payment or confirm a booking. Agencies must independently agree service terms and confirm arrangements before any live event.",
       ],
       [
         "Availability",

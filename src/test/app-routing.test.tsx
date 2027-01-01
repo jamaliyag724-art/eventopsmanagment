@@ -23,6 +23,7 @@ describe("App routing", () => {
     "/about",
     "/contact",
     "/login",
+    "/client",
     "/signup",
     "/privacy",
     "/terms",
@@ -38,6 +39,7 @@ describe("App routing", () => {
   it.each([
     "overview",
     "events",
+    "clients",
     "planning",
     "workshops",
     "vendors",

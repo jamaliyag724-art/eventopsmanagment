@@ -8,6 +8,7 @@ export type ModuleItem = { label: string; slug: string; icon: LucideIcon };
 export const modules: ModuleItem[] = [
   { label: "Overview", slug: "overview", icon: LayoutDashboard },
   { label: "Events", slug: "events", icon: CalendarDays },
+  { label: "Client requests", slug: "clients", icon: ContactRound },
   { label: "Planning & Tasks", slug: "planning", icon: ClipboardList },
   { label: "Workshops", slug: "workshops", icon: GraduationCap },
   { label: "Vendors", slug: "vendors", icon: BriefcaseBusiness },
@@ -67,6 +68,7 @@ export const budgetSeries = [
 
 export const moduleDescriptions: Record<string, string> = {
   events: "Every detail, in one place.",
+  clients: "Review client requirements and proposals.",
   workshops: "Plan professional workshops, manage registrations and coordinate delivery.",
   planning: "Turn the run of show into a plan the whole team can trust.",
   vendors: "Build a better bench of partners and keep every commitment visible.",

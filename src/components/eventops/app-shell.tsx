@@ -79,6 +79,8 @@ const AnalyticsWorkspace = lazy(() =>
   import("./modules/project-pages").then((m) => ({ default: m.AnalyticsWorkspace })),
 );
 
+const ClientRequestsWorkspace = lazy(() => import("./modules/client-requests").then(m => ({ default: m.ClientRequestsWorkspace })));
+
 function WorkspaceSectionSkeleton() {
   return (
     <div
@@ -155,6 +157,8 @@ export function AppShell({
               <RealAdmin search={search} userId={user.id} />
             ) : module === "overview" ? (
               <Overview search={search} organizationId={orgId} userId={user.id} />
+            ) : module === "clients" ? (
+              <ClientRequestsWorkspace organizationId={orgId} userId={user.id} role={user.organizationRole} search={search} />
             ) : module === "planning" ? (
               <ModuleWorkspace
                 module={module}
