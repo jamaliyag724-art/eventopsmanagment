@@ -84,6 +84,7 @@ model User {
   workforceProfiles WorkforceMember[]
   uploadedDocuments Document[]        @relation("DocumentUploader")
   auditLogs         AuditLog[]
+  clientRequests    ClientRequest[]
 
   @@map("user")
 }
@@ -170,6 +171,8 @@ model Organization {
   auditLogs             AuditLog[]
   incidents             Incident[]
   demoPayments          DemoPayment[]
+  clientRequests        ClientRequest[]
+  clientIntake          ClientIntake?
 
   @@map("organization")
 }
@@ -238,6 +241,7 @@ model Event {
   workshops         Workshop[]
   documents         Document[]
   incidents         Incident[]
+  clientRequest     ClientRequest?
 
   @@unique([id, organizationId])
   @@index([organizationId, status, startAt])
@@ -640,4 +644,83 @@ model PublicPageView {
 
   @@id([day, path])
   @@map("public_page_view")
+}
+
+// Managed event intake: customer accounts do not become workspace members.
+enum ClientRequestStatus {
+  SUBMITTED
+  IN_REVIEW
+  PROPOSAL_SENT
+  REVISION_REQUESTED
+  APPROVED
+  CONVERTED
+  DECLINED
+}
+
+enum ClientProposalStatus {
+  SENT
+  APPROVED
+  REVISION_REQUESTED
+  SUPERSEDED
+}
+
+model ClientRequest {
+  id             String              @id @default(cuid())
+  organizationId String
+  customerId     String
+  eventId        String?
+  title          String
+  eventType      String
+  startAt        DateTime
+  endAt          DateTime
+  city           String
+  venueName      String?
+  guestCount     Int
+  budgetPaise    Int
+  services       String[]
+  notes          String?
+  phone          String?
+  status         ClientRequestStatus @default(SUBMITTED)
+  decisionNote   String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer     User             @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  event        Event?           @relation(fields: [eventId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  proposals    ClientProposal[]
+
+  @@unique([id, organizationId])
+  @@unique([eventId, organizationId])
+  @@index([organizationId, status, createdAt])
+  @@index([customerId, createdAt])
+  @@map("client_request")
+}
+
+model ClientProposal {
+  id             String               @id @default(cuid())
+  requestId      String
+  organizationId String
+  version        Int
+  lines          Json
+  totalPaise     Int
+  notes          String?
+  validUntil     DateTime
+  status         ClientProposalStatus @default(SENT)
+  responseNote   String?
+  respondedAt    DateTime?
+  createdAt      DateTime             @default(now())
+  request        ClientRequest        @relation(fields: [requestId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([requestId, version])
+  @@index([organizationId, requestId])
+  @@map("client_proposal")
+}
+
+model ClientIntake {
+  organizationId String       @id
+  enabled        Boolean      @default(false)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("client_intake")
 }

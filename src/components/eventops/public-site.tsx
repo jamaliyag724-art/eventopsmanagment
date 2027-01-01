@@ -298,6 +298,7 @@ export function PublicFooter() {
           <Link to="/features">{t("Platform & features")}</Link>
           <Link to="/solutions">{t("Event solutions")}</Link>
           <Link to="/pricing">{t("Pricing")}</Link>
+          <a href="/client">{useHindi() ? "ग्राहक पोर्टल" : "Customer portal"}</a>
         </div>
         <div>
           <h3>{t("Utsav")}</h3>
@@ -724,6 +725,7 @@ export function PublicHome() {
                 {t("Explore the platform")} <ArrowRight size={16} aria-hidden="true" />
               </CTA>
             </div>
+            <p className="mt-3 text-sm"><a href="/client" className="underline underline-offset-4">{useHindi() ? "अपना इवेंट आयोजित करना चाहते हैं? ग्राहक पोर्टल" : "Planning your own event? Request an event"}</a></p>
             <p className="v2-hero-note">
               <CheckCircle2 size={16} aria-hidden="true" /> {t("Early access · No card required.")}
             </p>
@@ -1446,6 +1448,7 @@ function AccountLinks({ footer = false }: { footer?: boolean }) {
     { data } = authClient.useSession();
   return data?.user ? (
     <>
+      {!data.session?.activeOrganizationId && <a className={footer ? "" : "v2-login-link"} href="/client">{hi ? "मेरे इवेंट" : "My event requests"}</a>}
       <a className={footer ? "" : "v2-button v2-button-primary"} href="/login?continue=1">
         {hi ? "वर्कस्पेस खोलें" : "Go to workspace"}
       </a>
