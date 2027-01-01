@@ -1,9 +1,12 @@
+import { accessOptions } from "@/lib/access.functions";
+import { readBudget, discardBudget } from "@/lib/budget-draft";
+import { signOutCurrentSession } from "@/lib/session.functions";
 import { Language, useHindi } from "./language";
-import { Greeting, Gallery, Journey, Budget, money } from "./india";
+import { MotionChoice, Greeting, Gallery, Journey, Budget } from "./india";
 import { useT } from "./language";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+
 import {
   ArrowRight,
   ArrowUpRight,
@@ -23,11 +26,9 @@ import {
   Mail,
   MapPin,
   ShieldCheck,
-  Workflow,
   Handshake,
   FileText,
   LayoutGrid,
-  CalendarCheck,
   BriefcaseBusiness,
   GraduationCap,
   Radio,
@@ -38,9 +39,16 @@ import { toast } from "sonner";
 import { submitContactEnquiry } from "@/lib/project.functions";
 import { getCurrentUser } from "@/lib/auth.functions";
 import { authClient } from "@/lib/auth-client";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ModuleTour, type SampleKey } from "./module-samples";
+import { workflows } from "./event-workflows";
+import {
+  MAX_DOCUMENT_BYTES,
+  WORKSPACE_DOCUMENT_BYTES,
+  WORKSPACE_DOCUMENT_COUNT,
+  MiB,
+} from "@/lib/documents.config";
 import { ProductPreview } from "./public-product-preview";
 
 const photos = {
@@ -142,6 +150,14 @@ function CTA({
   children: ReactNode;
   secondary?: boolean;
 }) {
+  const { data } = authClient.useSession(),
+    hi = useHindi();
+  if (data?.user && to === "/signup")
+    return (
+      <a className="v2-button v2-button-primary" href="/login?continue=1">
+        {hi ? "वर्कस्पेस खोलें" : "Go to workspace"} <ArrowUpRight size={17} />
+      </a>
+    );
   return (
     <Link to={to} className={`v2-button ${secondary ? "v2-button-quiet" : "v2-button-primary"}`}>
       {children}
@@ -182,10 +198,7 @@ export function PublicNav({ active }: { active?: PublicNavItem }) {
         </nav>
         <Language />
         <div className="v2-header-actions">
-          <Link to="/login" className="v2-login-link">
-            {t("Sign in")}
-          </Link>
-          <CTA to="/signup">{t("Get started")}</CTA>
+          <AccountLinks />
         </div>
         <button
           ref={menuButton}
@@ -213,21 +226,8 @@ export function PublicNav({ active }: { active?: PublicNavItem }) {
             </Link>
           ))}
           <div>
-            <Link
-              to="/login"
-              onClick={() => setMobileOpen(false)}
-              className="v2-button v2-button-quiet"
-            >
-              {t("Sign in")}
-            </Link>
-            <Link
-              to="/signup"
-              onClick={() => setMobileOpen(false)}
-              className="v2-button v2-button-primary"
-            >
-              {t("Get started")} <ArrowUpRight size={16} aria-hidden="true" />
-            </Link>
-          </div>
+            <AccountLinks />
+          </div>{" "}
         </nav>
       )}
     </header>
@@ -290,21 +290,20 @@ export function PublicFooter() {
             )}
           </p>
           <span className="v2-footer-demo">
-            <span /> {t("Academic software demonstration")}
+            <span /> {t("Free early access")}
           </span>
         </div>
         <div>
           <h3>{t("Product")}</h3>
           <Link to="/features">{t("Platform & features")}</Link>
           <Link to="/solutions">{t("Event solutions")}</Link>
-          <Link to="/pricing">{t("Demo plans")}</Link>
+          <Link to="/pricing">{t("Pricing")}</Link>
         </div>
         <div>
           <h3>{t("Utsav")}</h3>
           <Link to="/about">{t("Our story")}</Link>
           <Link to="/contact">{t("Contact & enquiries")}</Link>
-          <Link to="/login">{t("Sign in")}</Link>
-          <Link to="/signup">{t("Create a workspace")}</Link>
+          <AccountLinks footer />{" "}
         </div>
         <div>
           <h3>{t("Let's connect")}</h3>
@@ -315,10 +314,13 @@ export function PublicFooter() {
           <Link to="/contact">
             {t("Product and partnership enquiries")} <ArrowRight size={14} aria-hidden="true" />
           </Link>
-          <p>{t("No real payments or subscriptions are collected.")}</p>
         </div>
       </div>
       <div className="v2-footer-base">
+        <div className="v2-container u51-preferences">
+          <strong>{useHindi() ? "प्राथमिकताएँ" : "Preferences"}</strong>
+          <MotionChoice />
+        </div>
         <div className="v2-container">
           <span>
             © {new Date().getFullYear()} {t("Utsav")} ·{" "}
@@ -448,7 +450,7 @@ function PageIntro({
   );
 }
 
-function FooterCTA({ title = "Bring your next event into focus." }: { title?: string }) {
+function FooterCTA({ title = "Build your event plan." }: { title?: string }) {
   const t = useT();
 
   return (
@@ -457,9 +459,9 @@ function FooterCTA({ title = "Bring your next event into focus." }: { title?: st
         <div className="v2-cta-band">
           <div>
             <h2>{t(title ?? "")}</h2>
-            <p>{t("Create a sample workspace and explore Utsav without real payments.")}</p>
+            <p>{t("Start with sample data. No card required.")}</p>
           </div>
-          <CTA to="/signup">{t("Start free demo")}</CTA>
+          <CTA to="/signup">{t("Get started free")}</CTA>
         </div>
       </div>
     </section>
@@ -507,7 +509,7 @@ const coreFeatures = [
   {
     icon: FileText,
     name: "Documents",
-    text: "Store and organize sample files in your private workspace, within demo limits.",
+    text: "Keep sample documents with the event they belong to.",
   },
   {
     icon: ChartNoAxesCombined,
@@ -517,29 +519,45 @@ const coreFeatures = [
   {
     icon: LockKeyhole,
     name: "Workspace settings",
-    text: "Manage workspace membership, role permissions and simulated plans.",
+    text: "Manage members and their workspace roles.",
   },
 ];
 
-function FeatureGrid({ full = false }: { full?: boolean }) {
+function FeatureGrid({ open }: { open: (key: SampleKey) => void }) {
   const t = useT();
 
   return (
-    <div className={`v2-feature-grid ${full ? "v2-feature-grid-all" : ""}`}>
-      {(full ? coreFeatures : coreFeatures.slice(0, 6)).map(({ icon: Icon, name, text }) => (
-        <article className="v2-feature-card" key={name}>
-          <div className="v2-icon-box">
-            <Icon size={22} strokeWidth={1.7} aria-hidden="true" />
-          </div>
-          <h3>{t(name ?? "")}</h3>
-          <p>{t(text ?? "")}</p>
-        </article>
-      ))}
+    <div className="v2-feature-grid v2-feature-grid-all">
+      {coreFeatures.map(({ icon: Icon, name, text }) => {
+        const key = (
+          {
+            Events: "events",
+            "Planning & tasks": "planning",
+            Finance: "finance",
+            Vendors: "vendors",
+          } as Record<string, SampleKey>
+        )[name];
+        return (
+          <article className="v2-feature-card" key={name}>
+            <div className="v2-icon-box">
+              <Icon size={22} strokeWidth={1.7} aria-hidden="true" />
+            </div>
+            <h3>{t(name ?? "")}</h3>
+            <p>{t(text ?? "")}</p>
+            {key && (
+              <button type="button" className="v2-text-link u51-open" onClick={() => open(key)}>
+                {t("View preview")} · {t(name)} <ArrowRight size={15} aria-hidden="true" />
+              </button>
+            )}
+          </article>
+        );
+      })}
     </div>
   );
 }
 
 function EventCarousel() {
+  const hi = useHindi();
   const t = useT();
 
   const [active, setActive] = useState(0);
@@ -578,17 +596,30 @@ function EventCarousel() {
       </div>
       <div className="v2-event-copy">
         <div className="v2-event-count" aria-live="polite">
-          {String(active + 1).padStart(2, "0")} / {String(heroSlides.length).padStart(2, "0")}
+          {hi ? "काम की सूची" : "Event checklist"} · {String(active + 1).padStart(2, "0")} /{" "}
+          {String(heroSlides.length).padStart(2, "0")}
         </div>
         <div className="motion-captions" aria-live="polite">
           {heroSlides.map((item, i) => (
             <div key={item.label} aria-hidden={active !== i}>
               <h3>{t(item.label)}</h3>
-              <p>{t(item.text)}</p>
+              <ul className="u51-list">
+                {workflows[i]![hi ? "hi" : "en"].map((task) => (
+                  <li key={task}>
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                    {task}
+                  </li>
+                ))}
+              </ul>
             </div>
           ))}
         </div>
-        <Link className="v2-text-link" to="/solutions">
+        <Link
+          className="v2-text-link"
+          to="/solutions"
+          search={{ event: workflows[active]!.slug }}
+          hash="event-choice"
+        >
           {t("Explore event solutions")} <ArrowRight size={16} aria-hidden="true" />
         </Link>
         <div className="v2-carousel-pages" aria-label={t("Choose event format")}>
@@ -612,15 +643,15 @@ function EventCarousel() {
 const faqs = [
   [
     "Who is Utsav for?",
-    "Event teams, production teams, agencies and organizers who need a common view of tasks, vendors, budgets and operations. This release is an academic demo.",
+    "Organizers, agencies and event crews who need one plan for tasks, suppliers and spending.",
   ],
   [
-    "Does the demo charge money?",
-    "No. You can explore all demo modules and try simulated plans without entering payment details or being charged.",
+    "Does early access cost anything?",
+    "Early access costs ₹0. A waitlist request never authorizes a payment.",
   ],
   [
     "Can teams store event files?",
-    "Yes. The demo supports workspace-scoped document uploads with size and storage limits. Use fictional files only, never confidential or personal records.",
+    "Yes. Check file and storage limits in Documents. Use sample files without personal or confidential information.",
   ],
   [
     "How do I access the workspace?",
@@ -644,7 +675,7 @@ function FAQ({ pricing = false }: { pricing?: boolean }) {
         <div>
           <Eyebrow>{t("Frequently asked questions")}</Eyebrow>
           <h2>{t("Before you get started.")}</h2>
-          <p>{t("Understand the demo, workspace access and what you can explore.")}</p>
+          <p>{t("Learn how workspace access and storage work.")}</p>
           <Link to="/contact" className="v2-text-link">
             {t("Ask a question")} <ArrowRight size={16} aria-hidden="true" />
           </Link>
@@ -688,13 +719,13 @@ export function PublicHome() {
               )}
             </p>
             <div className="v2-actions">
-              <CTA to="/signup">{t("Start free demo")}</CTA>
+              <CTA to="/signup">{t("Get started free")}</CTA>
               <CTA to="/features" secondary>
                 {t("Explore the platform")} <ArrowRight size={16} aria-hidden="true" />
               </CTA>
             </div>
             <p className="v2-hero-note">
-              <CheckCircle2 size={16} aria-hidden="true" /> {t("Free demo. No card required.")}
+              <CheckCircle2 size={16} aria-hidden="true" /> {t("Early access · No card required.")}
             </p>
           </div>
           <div className="v2-hero-product">
@@ -727,105 +758,47 @@ export function PublicHome() {
           ))}
         </div>
       </section>
+      <Budget />
       <Gallery />
-      <section className="v2-section">
+      <section className="v2-section u51-checklists">
         <div className="v2-container">
-          <SectionHeading
-            eyebrow={t("The platform")}
-            title={t("From plan to production.")}
-            text={t("A connected set of tools for the people behind every event.")}
-          >
-            <Link to="/features" className="v2-text-link">
-              {t("Discover all modules")} <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          </SectionHeading>
-          <FeatureGrid />
-        </div>
-      </section>
-      <section className="v2-section v2-section-tint">
-        <div className="v2-container">
-          <SectionHeading
-            eyebrow={t("Built for every gathering")}
-            title={t("Your event, your workflow.")}
-            text={t(
-              "From a private celebration to a corporate summit, organize the operational details in a single place.",
-            )}
-          />
           <EventCarousel />
         </div>
       </section>
-      <Journey />
-      <Budget />
-      <section className="v2-section v2-trust-section">
-        <div className="v2-container v2-trust-grid">
+      <section className="v5-trust">
+        <div className="v2-container">
+          <ShieldCheck size={36} />
           <div>
-            <Eyebrow>{t("Workspace privacy")}</Eyebrow>
-            <h2>{t("Give the right people the right view.")}</h2>
+            <h2>{t("Choose who can work on your event.")}</h2>
             <p>
               {t(
-                "Separate organizations, role-based access checks and private demo documents keep operational records in their intended workspace.",
+                "Members see their workspace. Roles control what they can change. Use sample records during early access.",
               )}
             </p>
-            <Link to="/privacy" className="v2-text-link">
-              {t("Read demo privacy information")} <ArrowRight size={16} aria-hidden="true" />
-            </Link>
           </div>
-          <div className="v2-trust-points">
-            <div>
-              <ShieldCheck aria-hidden="true" />
-              <span>
-                <strong>{t("Organization isolation")}</strong>
-                <small>{t("Workspace membership is verified before record access.")}</small>
-              </span>
-            </div>
-            <div>
-              <Users aria-hidden="true" />
-              <span>
-                <strong>{t("Role-based permissions")}</strong>
-                <small>{t("Different roles manage and view different operations.")}</small>
-              </span>
-            </div>
-            <div>
-              <FileText aria-hidden="true" />
-              <span>
-                <strong>{t("Private sample files")}</strong>
-                <small>{t("Document access is workspace-scoped with demo storage limits.")}</small>
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section className="v2-section">
-        <div className="v2-container">
-          <SectionHeading
-            eyebrow={t("Try the platform")}
-            title={t("Start with the free demo.")}
-            text={t(
-              "Explore the complete sample workspace and simulated plans. No actual charges.",
-            )}
-          />
-          <div className="v2-home-pricing">
-            <div>
-              <span>{t("Free demo")}</span>
-              <strong>₹0</strong>
-              <p>{t("All demo modules and workspace access.")}</p>
-            </div>
-            <div>
-              <span>{t("Team & Studio")}</span>
-              <strong>{t("Simulated")}</strong>
-              <p>{t("Try plan changes inside workspace settings.")}</p>
-            </div>
-            <CTA to="/pricing">{t("Explore demo plans")}</CTA>
-          </div>
+          <Link to="/privacy">{t("How access works")} →</Link>
         </div>
       </section>
       <FAQ />
-      <FooterCTA />
+      <FooterCTA title="Plan your first event in rupees." />
     </PublicFrame>
   );
 }
 
 function FeaturesPage() {
+  const [view, choose] = useState<SampleKey>("events");
+  function open(key: SampleKey) {
+    choose(key);
+    document.getElementById("preview-" + key)?.focus({ preventScroll: true });
+    document
+      .getElementById("workspace-screens")
+      ?.scrollIntoView({
+        block: "start",
+        behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+          ? "instant"
+          : "smooth",
+      });
+  }
   const t = useT();
 
   return (
@@ -839,23 +812,7 @@ function FeaturesPage() {
       >
         <CTA to="/signup">{t("Try the workspace")}</CTA>
       </PageIntro>
-      <section className="v2-section">
-        <div className="v2-container v2-platform-showcase">
-          <div>
-            <Eyebrow>{t("Explore the interface")}</Eyebrow>
-            <h2>{t("See the work in one clear view.")}</h2>
-            <p>
-              {t(
-                "Switch between the sample overview, planning, finance and documents. This walkthrough uses fictional event data; create a workspace to use the actual modules.",
-              )}
-            </p>
-            <Link to="/signup" className="v2-text-link">
-              {t("Create a workspace")} <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          </div>
-          <ProductPreview />
-        </div>
-      </section>
+      <ModuleTour view={view} choose={choose} />{" "}
       <section className="v2-section v2-section-tint">
         <div className="v2-container">
           <SectionHeading
@@ -865,7 +822,7 @@ function FeaturesPage() {
               "Each module provides a focused place for the team to work without losing the broader context.",
             )}
           />
-          <FeatureGrid full />
+          <FeatureGrid open={open} />
         </div>
       </section>
       <section className="v2-section">
@@ -893,7 +850,7 @@ function FeaturesPage() {
           </div>
         </div>
       </section>
-      <FooterCTA />
+      <FooterCTA title="Set up your first task board." />
     </PublicFrame>
   );
 }
@@ -935,11 +892,25 @@ const solutionCards = [
     width: 831,
     height: 466,
   },
+  {
+    image: photos.venue,
+    alt: "Professionally arranged event venue",
+    title: "Venues & gatherings",
+    text: "Reserve the venue, assign equipment and confirm the setup schedule.",
+    parts: ["Venues", "Resources", "Documents"],
+    width: 1440,
+    height: 821,
+  },
 ];
-function SolutionsPage() {
-  const t = useT();
-
-  const [active, setActive] = useState(0);
+export function SolutionsPage({
+  selected,
+  pick,
+}: { selected?: number; pick?: (value: number) => void } = {}) {
+  const t = useT(),
+    hi = useHindi();
+  const [local, update] = useState(0);
+  const active = selected ?? local;
+  const setActive = pick ?? update;
   const card = solutionCards[active] ?? solutionCards[0]!;
   return (
     <PublicFrame active="Solutions">
@@ -950,12 +921,17 @@ function SolutionsPage() {
           "Choose an event below to see which tools your team can use, from venue booking to expense tracking.",
         )}
       >
-        <CTA to="/signup">{t("Try the demo")}</CTA>
+        <CTA to="/signup">{t("Try the workspace")}</CTA>
       </PageIntro>
       <section className="v2-section">
         <div className="v2-container">
           <SectionHeading title={t("Choose your event.")} text="" />
-          <div className="v2-solution-options" role="group" aria-label={t("Event solution types")}>
+          <div
+            id="event-choice"
+            className="v2-solution-options"
+            role="group"
+            aria-label={t("Event solution types")}
+          >
             {solutionCards.map((item, index) => (
               <button
                 key={item.title}
@@ -966,7 +942,7 @@ function SolutionsPage() {
               >
                 <img
                   src={item.image}
-                  alt={item.alt}
+                  alt=""
                   width={item.width}
                   height={item.height}
                   loading="lazy"
@@ -984,6 +960,14 @@ function SolutionsPage() {
               <Eyebrow>{t("Suggested workflow")}</Eyebrow>
               <h3>{t(card.title ?? "")}</h3>
               <p>{t(card.text ?? "")}</p>
+              <ol className="u51-steps">
+                {workflows[active]![hi ? "hi" : "en"].map((step, i) => (
+                  <li key={step}>
+                    <span>{i + 1}</span>
+                    {step}
+                  </li>
+                ))}
+              </ol>
             </div>
             <div>
               <h4>{t("Explore these modules")}</h4>
@@ -1039,138 +1023,61 @@ function SolutionsPage() {
           </div>
         </div>
       </section>
-      <FooterCTA />
+      <Journey />
+      <FooterCTA title="Bring your event team together." />
     </PublicFrame>
   );
 }
 
 function AboutPage() {
-  const t = useT();
-
+  const hi = useHindi();
+  const photo = import.meta.env["VITE_UTSAV_FOUNDER_PHOTO"]?.trim(),
+    profile = import.meta.env["VITE_UTSAV_FOUNDER_LINKEDIN"]?.trim();
   return (
     <PublicFrame active="About">
-      <section className="v2-section v2-about-hero">
-        <div className="v2-container v2-story-grid">
-          <div>
-            <Eyebrow>{t("Hamari soch · Our story")}</Eyebrow>
-            <h1>{t("For the people behind every gathering.")}</h1>
-            <p className="v2-hero-lead">
-              {t(
-                "Utsav is an India-inspired event operations software project. It brings the planning, people and decisions behind a celebration into a shared workspace.",
-              )}
-            </p>
-            <CTA to="/features" secondary>
-              {t("Explore our approach")} <ArrowRight size={16} aria-hidden="true" />
-            </CTA>
+      <section className="v2-container v5-story">
+        <div>
+          <Eyebrow>{hi ? "अहमदाबाद · भारत" : "Ahmedabad · India"}</Eyebrow>
+          <h1>{hi ? "हर आयोजन के पीछे एक टीम है।" : "Behind every celebration is a team."}</h1>
+          <p>
+            {hi
+              ? "गरबा की रात हो या व्यापार सम्मेलन, खर्च की शीट और वेंडर के संदेश अलग-अलग हों तो आख़िरी बदलाव छूट सकते हैं।"
+              : "A garba night and a business summit have one thing in common. When the venue quote lives in a spreadsheet and the sound check moves in a group chat, someone misses the change."}
+          </p>
+          <p>
+            {hi
+              ? "उत्सव में काम, ज़िम्मेदारी और रुपये का हिसाब एक साथ रहता है। नमूना आयोजन से शुरुआत करें और हमें बताएँ कि आपकी टीम को किस चीज़ की ज़रूरत है।"
+              : "I built Utsav to keep the task, the person responsible and the cost in rupees together. Try a sample event and tell me where your team still has to reach for a spreadsheet."}
+          </p>
+          <div className="v5-maker">
+            {/^\/[a-z0-9_./-]+$/i.test(photo || "") && !photo.startsWith("//") ? (
+              <img src={photo} alt="Gaurang Jamaliya" />
+            ) : (
+              <b>GJ</b>
+            )}
+            <div>
+              <strong>Gaurang Jamaliya</strong>
+              <small>{hi ? "उत्सव के निर्माता" : "Creator of Utsav"}</small>
+            </div>
+            {profile?.startsWith("https://www.linkedin.com/in/") && (
+              <a href={profile}>LinkedIn ↗</a>
+            )}
           </div>
-          <img
-            className="v2-story-photo"
-            src={photos.diwali}
-            alt={t("People gathered at an Indian cultural celebration")}
-            width={1440}
-            height={810}
-            loading="eager"
-            decoding="async"
-          />
+          <Link className="v2-text-link" to="/contact">
+            {hi ? "अपना अनुभव बताएँ" : "Share your workflow"} →
+          </Link>
         </div>
+        <img
+          src="/india-concert.jpg"
+          alt={hi ? "संगीत समारोह" : "An open-air concert"}
+          width={900}
+          height={960}
+        />
       </section>
-      <section className="v2-section v2-section-tint">
-        <div className="v2-container v2-story-grid">
-          <div>
-            <Eyebrow>{t("Why Utsav exists")}</Eyebrow>
-            <h2>{t("Great experiences begin with organized work.")}</h2>
-            <p>
-              {t(
-                "Events involve many moving pieces: schedules, people, expenses, resources and decisions. When information lives in separate places, teams spend more time finding it than acting on it.",
-              )}
-            </p>
-            <p>
-              {t(
-                "Utsav explores a more connected approach through a database-backed, role-aware event management workspace.",
-              )}
-            </p>
-          </div>
-          <div className="v2-story-callout">
-            <Workflow size={34} strokeWidth={1.5} aria-hidden="true" />
-            <h3>{t("From vision to celebration.")}</h3>
-            <p>
-              {t(
-                "A functional academic software demonstration focused on event operations, collaboration and clarity.",
-              )}
-            </p>
-            <Link to="/features" className="v2-text-link">
-              {t("Discover the platform")} <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-      </section>
-      <section className="v2-section">
-        <div className="v2-container">
-          <SectionHeading title={t("The principles guiding the product.")} />
-          <div className="v2-audience-grid">
-            {[
-              {
-                icon: Users,
-                title: "People first",
-                text: "Design around the daily work of event professionals.",
-              },
-              {
-                icon: LayoutGrid,
-                title: "Clarity over clutter",
-                text: "Make the right operational records easy to find.",
-              },
-              {
-                icon: Handshake,
-                title: "Better together",
-                text: "Connect the partners and teams behind each event.",
-              },
-              {
-                icon: ChartNoAxesCombined,
-                title: "Always learning",
-                text: "Review progress and improve future workflows.",
-              },
-            ].map(({ icon: Icon, title, text }) => (
-              <article className="v2-feature-card" key={title}>
-                <div className="v2-icon-box">
-                  <Icon size={23} aria-hidden="true" />
-                </div>
-                <h3>{t(title ?? "")}</h3>
-                <p>{t(text ?? "")}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-      <section className="v2-section v2-section-tint">
-        <div className="v2-container v2-story-grid">
-          <img
-            className="v2-story-photo"
-            src={photos.garba}
-            width={1439}
-            height={810}
-            alt={t("Traditional Indian garba celebration")}
-            loading="lazy"
-            decoding="async"
-          />
-          <div>
-            <Eyebrow>{t("Rooted in India")}</Eyebrow>
-            <h2>{t("From boardrooms to baraats.")}</h2>
-            <p>
-              {t(
-                "Inspired by the diversity of gatherings across India, Utsav supports different teams and event formats in one operating workspace.",
-              )}
-            </p>
-            <Link to="/solutions" className="v2-text-link">
-              {t("Explore solutions")} <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-      </section>
-      <FooterCTA />
+      <FooterCTA title="Try Utsav with a sample event." />
     </PublicFrame>
   );
 }
-
 export function PublicContentPage({ page }: { page: "features" | "solutions" | "about" }) {
   return page === "features" ? (
     <FeaturesPage />
@@ -1181,182 +1088,107 @@ export function PublicContentPage({ page }: { page: "features" | "solutions" | "
   );
 }
 
-const plans = [
-  {
-    name: "Free",
-    price: "₹0",
-    description: "Explore the platform as an individual organizer or sample team.",
-    detail: "Default demo experience",
-    items: ["All demo modules", "Organization workspace", "Sample records and files"],
-  },
-  {
-    name: "Team",
-    price: "₹999",
-    description: "Practice the simulated plan change for a growing event team.",
-    detail: "Simulated Team plan",
-    items: ["All demo modules", "Same workspace access", "Simulated billing history"],
-  },
-  {
-    name: "Studio",
-    price: "₹2,499",
-    description: "Explore the simulated Studio plan for a multi-event team.",
-    detail: "Simulated Studio plan",
-    items: ["All demo modules", "Same workspace access", "Simulated billing history"],
-  },
-] as const;
 export function PricingPage() {
-  const [year, setYear] = useState(false),
-    hi = useHindi(),
-    wa = import.meta.env["VITE_UTSAV_PUBLIC_WHATSAPP"]?.trim() ?? "919537248835";
-  const price = (v: string) => money(Number(v.replace(/[^0-9]/g, "")) * (year ? 12 : 1));
-  const t = useT();
-
+  const hi = useHindi(),
+    t = useT();
   return (
     <PublicFrame active="Pricing">
       <PageIntro
-        eyebrow={t("Demo plans")}
-        title={t("Explore the platform without real charges.")}
-        description={t(
-          "All modules are available in the academic demo. The Team and Studio prices are illustrative billing amounts, not purchasable subscriptions.",
-        )}
-      >
-        <CTA to="/signup">{t("Create a workspace")}</CTA>
-      </PageIntro>
-      <section className="v2-section v2-pricing-section">
-        <div className="v2-container">
-          <div className="i-period">
-            {[false, true].map((y) => (
-              <button key={String(y)} aria-pressed={y === year} onClick={() => setYear(y)}>
-                {y ? (hi ? "वार्षिक × 12" : "Yearly × 12") : hi ? "मासिक" : "Monthly"}
-              </button>
-            ))}
-          </div>
-          <div className="v2-pricing-grid">
-            {plans.map((plan, index) => (
-              <article
-                key={plan.name}
-                className={`v2-plan ${index === 0 ? "v2-plan-featured" : ""}`}
-              >
-                <p className="v2-plan-detail">{t(plan.detail ?? "")}</p>
-                <h2>{t(plan.name ?? "")}</h2>
-                <p className="v2-plan-description">{t(plan.description ?? "")}</p>
-                <div className="v2-plan-price">
-                  {price(plan.price)}
-                  <small>{index === 0 ? t(" · free demo") : t(" · simulated")}</small>
-                </div>
-                <CTA to="/signup" secondary={index !== 0}>
-                  {index === 0 ? t("Start free demo") : t("Explore in demo")}
-                </CTA>
-                {index > 0 && /^[1-9][0-9]{7,14}$/.test(wa) && (
-                  <a
-                    className="i-enquire"
-                    href={
-                      "https://wa.me/" +
-                      wa +
-                      "?text=" +
-                      encodeURIComponent(
-                        "Hello Utsav, I am interested in " +
-                          plan.name +
-                          " (" +
-                          (year ? "yearly" : "monthly") +
-                          ", sample price " +
-                          price(plan.price) +
-                          "). Please share availability and final pricing.",
-                      )
-                    }
-                  >
-                    {hi ? "WhatsApp पर पूछें" : "Ask about this plan on WhatsApp"} ↗
-                  </a>
-                )}
-                <ul>
-                  {plan.items.map((item) => (
-                    <li key={item}>
-                      <Check size={17} aria-hidden="true" />
-                      {t(item ?? "")}
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            ))}
-          </div>
-          <div className="v2-notice">
-            <ShieldCheck size={22} aria-hidden="true" />
-            <div>
-              <strong>{t("No payments or feature restrictions by plan")}</strong>
+        eyebrow={t("Pricing")}
+        title={hi ? "शुरुआत मुफ़्त है।" : "Start free during early access."}
+        description={
+          hi
+            ? "अभी कोई कार्ड या भुगतान ज़रूरी नहीं है। भविष्य की कीमतें अभी तय नहीं हैं।"
+            : "No card, automatic renewal or charges. Future subscription prices are still being decided."
+        }
+      />
+      <section className="v2-container v5-pricing">
+        <article>
+          <Eyebrow>{hi ? "आज उपलब्ध" : "Available today"}</Eyebrow>
+          <h2>
+            ₹0 <small>{hi ? "शुरुआती एक्सेस" : "early access"}</small>
+          </h2>
+          <p>
+            {hi
+              ? "नमूना आयोजनों के लिए टीम के साथ बजट, वेंडर और काम संभालें।"
+              : "Try the workspace with sample events, a shared task board, vendors and INR expense tracking."}
+          </p>
+          <ul className="u51-limits">
+            <li>
+              {WORKSPACE_DOCUMENT_BYTES / MiB} {hi ? "MB प्रति वर्कस्पेस" : "MB per workspace"}
+            </li>
+            <li>
+              {WORKSPACE_DOCUMENT_COUNT} {hi ? "फ़ाइलें तक" : "files maximum"}
+            </li>
+            <li>
+              {MAX_DOCUMENT_BYTES / MiB} {hi ? "MB प्रति फ़ाइल" : "MB per file"}
+            </li>
+          </ul>
+          <p>{hi ? "निजी फ़ाइलें अपलोड न करें।" : "Keep confidential files out of early access."}</p>
+          <CTA to="/signup">{t("Get started free")}</CTA>
+        </article>
+        <div>
+          <Eyebrow>{hi ? "भविष्य की योजनाएँ" : "Planned subscriptions"}</Eyebrow>
+          {(["Team", "Studio"] as const).map((plan, i) => (
+            <article key={plan}>
+              <h3>{plan}</h3>
               <p>
-                {t(
-                  "All plans share the existing demo functionality. Simulated plan changes can be tried in workspace settings; no card details, subscriptions or real money are collected.",
-                )}
+                {hi
+                  ? i
+                    ? "कई ग्राहकों और आयोजनों की रिपोर्ट साथ देखना।"
+                    : "बार-बार होने वाले आयोजनों के लिए साझा टेम्पलेट।"
+                  : i
+                    ? "For agencies comparing costs across client events."
+                    : "For teams reusing task templates across repeat events."}
               </p>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section className="v2-section v2-section-tint">
-        <div className="v2-container">
-          <SectionHeading
-            title={t("Compare what the demo includes.")}
-            text={t("The three plans intentionally use the same feature access in this release.")}
-          />
-          <div className="v2-compare">
-            <table>
-              <caption className="sr-only">{t("Comparison of current demo plan access")}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t("Feature")}</th>
-                  {plans.map((plan) => (
-                    <th scope="col" key={plan.name}>
-                      {t(plan.name ?? "")}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  "Events & task planning",
-                  "Vendors & workforce",
-                  "Budget & expense tracking",
-                  "Documents & reports",
-                  "Workspace membership & roles",
-                  "Simulated billing",
-                ].map((feature) => (
-                  <tr key={feature}>
-                    <th scope="row">{t(feature ?? "")}</th>
-                    {plans.map((plan) => (
-                      <td key={plan.name}>
-                        <Check size={18} aria-label={t("Included")} />
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-                <tr>
-                  <th scope="row">{t("Actual amount charged")}</th>
-                  {plans.map((plan) => (
-                    <td key={plan.name}>₹0</td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
-          </div>
+              <a className="v2-text-link" href={"/contact?plan=" + plan}>
+                {hi ? plan + " की प्रतीक्षा सूची में जुड़ें" : "Join the " + plan + " waitlist"} →
+              </a>
+            </article>
+          ))}
+          <small>
+            {hi
+              ? "प्रतीक्षा सूची से कोई सदस्यता शुरू नहीं होगी।"
+              : "Joining a waitlist does not start a subscription."}
+          </small>
         </div>
       </section>
       <FAQ pricing />
-      <FooterCTA />
     </PublicFrame>
   );
 }
-
 const enquiryTypes = [
   "Product walkthrough",
   "Team & workspace enquiry",
   "Partnership enquiry",
+  "Team waitlist",
+  "Studio waitlist",
   "Technical support",
   "Other",
 ] as const;
 export function ContactPage() {
   const t = useT();
 
+  const hi = useHindi();
+  const [category, selectCategory] = useState("Product walkthrough");
+  const [custom, editMessage] = useState<string>();
+  useEffect(() => {
+    const selected = new URLSearchParams(location.search).get("plan");
+    if (selected === "Team" || selected === "Studio") selectCategory(selected + " waitlist");
+  }, []);
+  const plan =
+    category === "Team waitlist" ? "Team" : category === "Studio waitlist" ? "Studio" : "";
+  const suggestion = plan
+    ? hi
+      ? `कृपया मुझे Utsav ${plan} की प्रतीक्षा सूची में जोड़ें और योजना उपलब्ध होने पर ईमेल करें।`
+      : `Please add me to the Utsav ${plan} waitlist and email me when the plan is available.`
+    : "";
   const [submitted, setSubmitted] = useState(false);
+  const success = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (submitted) success.current?.focus();
+  }, [submitted]);
+
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const sendingRef = useRef(false);
@@ -1405,7 +1237,7 @@ export function ContactPage() {
               <Eyebrow>{t("Contact Utsav")}</Eyebrow>
               <h1>{t("How can we help?")}</h1>
               <p className="v2-hero-lead">
-                {t("Ask about a feature, share a partnership idea or get help with the demo.")}
+                {t("Ask about a feature, request a walkthrough or get help with your workspace.")}
               </p>
             </div>
             <div className="v2-contact-more">
@@ -1415,9 +1247,7 @@ export function ContactPage() {
                   <Mail aria-hidden="true" />
                   <span>
                     <strong>{t("Product & team enquiries")}</strong>
-                    <small>
-                      {t("Use the form to share your question with the project administrator.")}
-                    </small>
+                    <small>{t("Your message goes to the Utsav team.")}</small>
                   </span>
                 </div>
                 <div>
@@ -1431,7 +1261,7 @@ export function ContactPage() {
                   <MapPin aria-hidden="true" />
                   <span>
                     <strong>{t("India")}</strong>
-                    <small>{t("India-focused event software · online demonstration")}</small>
+                    <small>{t("Online support for teams across India")}</small>
                   </span>
                 </div>
               </div>
@@ -1450,12 +1280,12 @@ export function ContactPage() {
             <h2>{t("Send an enquiry")}</h2>
             <p>{t("Share a few details about your requirements.")}</p>
             {submitted ? (
-              <div className="v2-form-success" role="status">
+              <div className="v2-form-success" role="status" tabIndex={-1} ref={success}>
                 <CheckCircle2 size={40} aria-hidden="true" />
                 <h3>{t("Enquiry received.")}</h3>
                 <p>
                   {t(
-                    "Your message has been saved for the project administrator. No email confirmation has been sent.",
+                    "Your enquiry has been saved. For a time-sensitive question, use the contact options on this page.",
                   )}
                 </p>
                 <CTA to="/" secondary>
@@ -1477,14 +1307,14 @@ export function ContactPage() {
                     />
                   </label>
                   <label>
-                    {t("Work email")} <span aria-hidden="true">*</span>
+                    {t("Email")} <span aria-hidden="true">*</span>
                     <Input
                       required
                       name="email"
                       type="email"
                       autoComplete="email"
                       maxLength={160}
-                      placeholder="you@company.com"
+                      placeholder="you@example.com"
                     />
                   </label>
                   <label>
@@ -1508,7 +1338,11 @@ export function ContactPage() {
                   </label>
                   <label className="v2-field-wide">
                     {t("Enquiry type")}
-                    <select name="category" defaultValue="Product walkthrough">
+                    <select
+                      name="category"
+                      value={category}
+                      onChange={(e) => selectCategory(e.target.value)}
+                    >
                       {enquiryTypes.map((type) => (
                         <option key={type} value={type}>
                           {t(type ?? "")}
@@ -1521,6 +1355,10 @@ export function ContactPage() {
                     <Textarea
                       required
                       name="message"
+                      value={custom ?? suggestion}
+                      onChange={(e) =>
+                        editMessage(e.target.value === suggestion ? undefined : e.target.value)
+                      }
                       minLength={5}
                       maxLength={1940}
                       rows={5}
@@ -1549,7 +1387,7 @@ export function ContactPage() {
                 </button>
                 <p className="v2-form-privacy">
                   {t(
-                    "Your enquiry is saved in the project database for the administrator. No email is sent. Avoid sharing confidential information.",
+                    "We store your enquiry for follow-up. You may receive an email about it. Never send passwords or private files.",
                   )}{" "}
                   <Link to="/privacy">{t("Privacy information")}</Link>.
                 </p>
@@ -1562,134 +1400,248 @@ export function ContactPage() {
     </PublicFrame>
   );
 }
-type AuthSessionData = ReturnType<typeof authClient.useSession>["data"];
-export function AuthPage({ signup = false }: { signup?: boolean }) {
-  return signup ? (
-    <SignupAuthPage />
-  ) : (
-    <AuthPageForm signup={false} existingSession={null} sessionPending={false} />
+async function enterWorkspace() {
+  const account = await getCurrentUser();
+  if (!account) throw new Error("Unavailable");
+  if (account.platformRole === "PLATFORM_ADMIN" && !account.activeOrganizationId) {
+    location.replace("/admin");
+    return;
+  }
+  const first =
+    account.organizations.find((o) => o.id === account.activeOrganizationId) ??
+    account.organizations[0];
+  if (!first) {
+    location.replace("/signup");
+    return;
+  }
+  if (first.id !== account.activeOrganizationId) {
+    const res = await authClient.organization.setActive({ organizationId: first.id });
+    if (res.error) throw new Error("Unavailable");
+  }
+  location.replace("/app");
+}
+function SignOut() {
+  const hi = useHindi();
+  return (
+    <button
+      type="button"
+      className="v2-login-link"
+      onClick={async () => {
+        try {
+          await signOutCurrentSession();
+          discardBudget();
+          location.assign("/");
+        } catch {
+          toast.error(hi ? "फिर से प्रयास करें" : "Sign out failed. Please retry.");
+        }
+      }}
+    >
+      {hi ? "साइन आउट" : "Sign out"}
+    </button>
   );
 }
-function SignupAuthPage() {
-  const { data: existingSession, isPending } = authClient.useSession();
-  return <AuthPageForm signup existingSession={existingSession} sessionPending={isPending} />;
+function AccountLinks({ footer = false }: { footer?: boolean }) {
+  const t = useT(),
+    hi = useHindi(),
+    { data } = authClient.useSession();
+  return data?.user ? (
+    <>
+      <a className={footer ? "" : "v2-button v2-button-primary"} href="/login?continue=1">
+        {hi ? "वर्कस्पेस खोलें" : "Go to workspace"}
+      </a>
+      <SignOut />
+    </>
+  ) : (
+    <>
+      <Link className={footer ? "" : "v2-login-link"} to="/login">
+        {t("Sign in")}
+      </Link>
+      <Link className={footer ? "" : "v2-button v2-button-primary"} to="/signup">
+        {footer ? t("Create a workspace") : t("Get started")}
+      </Link>
+    </>
+  );
 }
-function AuthPageForm({
-  signup,
-  existingSession,
-  sessionPending,
-}: {
-  signup: boolean;
-  existingSession: AuthSessionData;
-  sessionPending: boolean;
-}) {
-  const t = useT();
+export function AuthPage({ signup = false }: { signup?: boolean }) {
+  const hi = useHindi(),
+    t = useT(),
+    l = (en: string, h: string) => (hi ? h : en);
+  const { data: session, isPending, error: sessionError, refetch } = authClient.useSession();
+  const [flags, setFlags] = useState<Awaited<ReturnType<typeof accessOptions>>>();
+  const [params, setParams] = useState<URLSearchParams>();
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [message, setMessage] = useState("");
+  const [show, toggle] = useState(false),
+    [draft, setDraft] = useState(false);
+  const guard = useRef(false),
+    once = useRef(false);
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    setParams(query);
+    setDraft(Boolean(readBudget()));
 
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const submittingRef = useRef(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const mainRef = useRef<HTMLElement>(null);
-
-  function createOrganizationSlug(name: string) {
-    const normalized =
-      name
-        .normalize("NFKD")
-        .toLowerCase()
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 40) || "utsav-workspace";
-    return `${normalized}-${crypto.randomUUID().slice(0, 8)}`;
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (submittingRef.current || (signup && sessionPending)) return;
-    submittingRef.current = true;
-    const formData = new FormData(event.currentTarget);
-    const email = String(formData.get("email") ?? "")
-      .trim()
-      .toLowerCase();
-    const password = String(formData.get("password") ?? "");
-    const name = String(formData.get("name") ?? "").trim();
-    const organizationName = String(formData.get("organization") ?? "").trim();
-
-    setIsSubmitting(true);
+    accessOptions()
+      .then(setFlags)
+      .catch(() => setFlags({ google: false, mail: false, verify: false }));
+  }, []);
+  const mode = signup ? "signup" : params?.get("mode"),
+    reset = mode === "reset",
+    forgot = mode === "forgot",
+    verification = mode === "verify";
+  const recovery = forgot || verification || reset;
+  const signed = !!session?.user && !recovery;
+  const base = () => location.origin + "/login";
+  const failed = l(
+    "Could not complete this step. Please retry or contact us.",
+    "इस बार काम पूरा नहीं हुआ। फिर कोशिश करें या संपर्क करें।",
+  );
+  async function run(work: () => Promise<void>) {
+    if (guard.current) return;
+    guard.current = true;
+    setBusy(true);
+    setError("");
     try {
-      if (signup) {
-        // If account creation worked but first-workspace creation failed, an
-        // already signed-in user can retry workspace setup from this same form.
-        if (!existingSession?.user) {
-          const signUpResult = await authClient.signUp.email({ name, email, password });
-          if (signUpResult.error) throw new Error(signUpResult.error.message);
-        }
-
-        const organizationResult = await authClient.organization.create({
-          name: organizationName,
-          slug: createOrganizationSlug(organizationName),
-          keepCurrentActiveOrganization: false,
-        });
-        if (organizationResult.error || !organizationResult.data) {
-          throw new Error(
-            organizationResult.error?.message ??
-              "Your account exists, but the workspace could not be created. Please retry.",
-          );
-        }
-
-        const activeResult = await authClient.organization.setActive({
-          organizationId: organizationResult.data.id,
-        });
-        if (activeResult.error) throw new Error(activeResult.error.message);
-        queryClient.clear();
-      } else {
-        const signInResult = await authClient.signIn.email({ email, password });
-        if (signInResult.error) throw new Error(signInResult.error.message);
-        queryClient.clear();
-
-        const account = await getCurrentUser();
-        if (!account) {
-          await authClient.signOut();
-          throw new Error("Account unavailable.");
-        }
-        if (account.platformRole === "PLATFORM_ADMIN" && !account.activeOrganizationId) {
-          await navigate({ to: "/admin" });
-          return;
-        }
-        const firstOrganization =
-          account.organizations.find((o) => o.id === account.activeOrganizationId) ??
-          account.organizations[0];
-        if (!firstOrganization) {
-          // Keep the valid session: the signup page can then create the first
-          // workspace without asking the user to register the same email again.
-          await navigate({ to: "/signup" });
-          return;
-        }
-
-        if (account.activeOrganizationId !== firstOrganization.id) {
-          const activeResult = await authClient.organization.setActive({
-            organizationId: firstOrganization.id,
-          });
-          if (activeResult.error) throw new Error(activeResult.error.message);
-        }
-      }
-
-      toast.success(signup ? t("Your Utsav workspace is ready.") : t("Signed in successfully."));
-      await navigate({ to: "/app" });
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : t("Authentication failed. Please try again."),
-      );
+      await work();
+    } catch {
+      setError(failed);
     } finally {
-      submittingRef.current = false;
-      setIsSubmitting(false);
+      guard.current = false;
+      setBusy(false);
     }
   }
+  useEffect(() => {
+    if (signed && !signup && params?.get("continue") === "1" && !once.current) {
+      once.current = true;
+      void run(enterWorkspace);
+    }
+  }, [signed, params, signup]);
+  async function submit(ev: FormEvent<HTMLFormElement>) {
+    ev.preventDefault();
+    if (locked) return;
+    const form = new FormData(ev.currentTarget),
+      field = (k: string) => String(form.get(k) ?? "");
+    const email = field("email").trim().toLowerCase(),
+      password = field("password");
+    await run(async () => {
+      if (forgot || verification) {
+        const res = forgot
+          ? await authClient.requestPasswordReset({ email, redirectTo: base() + "?mode=reset" })
+          : await authClient.sendVerificationEmail({ email, callbackURL: base() + "?verified=1" });
+        if (res.error) throw Error();
+        setMessage(
+          forgot
+            ? l(
+                "If your account is eligible, check your inbox and spam folder for a link valid for 15 minutes.",
+                "यदि खाता उपलब्ध है तो इनबॉक्स और स्पैम में लिंक देखें। लिंक 15 मिनट तक मान्य है।",
+              )
+            : l(
+                "If verification is needed, check your inbox and spam folder.",
+                "यदि पुष्टि आवश्यक है तो इनबॉक्स और स्पैम देखें।",
+              ),
+        );
+        return;
+      }
+      if (reset) {
+        if (password !== field("confirm")) {
+          setError(l("Passwords do not match.", "पासवर्ड मेल नहीं खाते।"));
+          return;
+        }
+        const result = await authClient.resetPassword({
+          token: params?.get("token") ?? "",
+          newPassword: password,
+        });
+        if (result.error) {
+          setError(
+            l("Invalid or expired link. Request another link.", "लिंक अमान्य है। नया लिंक माँगें।"),
+          );
+          return;
+        }
+        location.replace("/login?changed=1");
+        return;
+      }
+      if (signed) {
+        if (!signup) return enterWorkspace();
+        const name = field("organization").trim();
+        if (name.length < 2) {
+          setError(l("Enter your workspace name.", "वर्कस्पेस का नाम लिखें।"));
+          return;
+        }
+        const result = await authClient.organization.create({
+          name,
+          slug: "utsav-" + crypto.randomUUID(),
+          keepCurrentActiveOrganization: false,
+        });
+        if (result.error || !result.data) throw Error();
+        const active = await authClient.organization.setActive({ organizationId: result.data.id });
+        if (active.error) {
+          location.assign("/login?continue=1");
+          return;
+        }
+        location.replace("/app");
+        return;
+      }
+      if (signup) {
+        const result = await authClient.signUp.email({
+          email,
+          password,
+          name: field("name").trim(),
+          callbackURL: base() + "?verified=1",
+        });
+        if (result.error) {
+          setError(
+            l(
+              "Could not create this account. Check your details or try signing in.",
+              "खाता नहीं बन सका। जानकारी जाँचें या साइन इन करें।",
+            ),
+          );
+          return;
+        }
+        if (!result.data?.token) {
+          setMessage(
+            l(
+              "Check your inbox to verify your email, then sign in here to create your workspace.",
+              "ईमेल की पुष्टि करें और वर्कस्पेस बनाने के लिए यहाँ साइन इन करें।",
+            ),
+          );
+          return;
+        }
+        location.assign("/signup");
+        return;
+      }
+      const result = await authClient.signIn.email({ email, password });
+      if (result.error) {
+        setError(
+          result.error.code === "EMAIL_NOT_VERIFIED"
+            ? l("Verify your email before signing in. Check your inbox.", "पहले ईमेल की पुष्टि करें।")
+            : l(
+                "Sign-in failed. Check your email and password or try again later.",
+                "ईमेल और पासवर्ड जाँचें या बाद में कोशिश करें।",
+              ),
+        );
+        return;
+      }
+      await enterWorkspace();
+    });
+  }
+  const heading = forgot
+    ? l("Forgot password?", "पासवर्ड भूल गए?")
+    : verification
+      ? l("Verify your email", "ईमेल की पुष्टि करें")
+      : reset
+        ? l("Choose a new password", "नया पासवर्ड चुनें")
+        : signup
+          ? signed
+            ? t("Create your workspace")
+            : t("Create an account")
+          : signed
+            ? l("Welcome back", "फिर से स्वागत है")
+            : t("Sign in to Utsav.");
+  const pending = !params || (recovery && !flags);
+  const locked = busy || pending || (!recovery && (isPending || !!sessionError));
   return (
     <main
-      ref={mainRef}
-      lang={useHindi() ? "hi" : "en"}
+      lang={hi ? "hi" : "en"}
       className="utsav-public utsav-v2 utsav-v2-auth"
       data-public-page={signup ? "signup" : "login"}
     >
@@ -1697,126 +1649,203 @@ function AuthPageForm({
         <Brand />
         <Language />
         <Link to="/" className="v2-text-link">
-          {t("Back to website")} <ArrowRight size={16} aria-hidden="true" />
+          {t("Back to website")} <ArrowRight size={16} />
         </Link>
       </header>
       <div className="v2-auth-layout">
         <section className="v2-auth-panel">
-          <div>
-            <Eyebrow>{signup ? t("Create your workspace") : t("Welcome back")}</Eyebrow>
-            <h1>{signup ? t("Start with a clearer view.") : t("Sign in to Utsav.")}</h1>
-            <p>
-              {signup
-                ? t("Create your own workspace for your event team.")
-                : t("Continue to your event operations workspace.")}
-            </p>
-            <form onSubmit={handleSubmit}>
-              {signup && existingSession?.user && (
-                <div className="rounded-md border p-3 text-xs">
-                  {t("Signed in as")} {existingSession.user.email}
-                  {t(". Create another workspace or")}{" "}
+          <div className="v5-auth">
+            <Eyebrow>{signup ? l("Free early access", "शुरुआती एक्सेस मुफ़्त") : "Utsav"}</Eyebrow>
+            <h1>{heading}</h1>
+            {draft && !recovery && (
+              <p>
+                {l(
+                  "Your budget is ready to review in this tab after setup.",
+                  "सेटअप पूरा होने पर इसी टैब में बजट देखें।",
+                )}
+              </p>
+            )}
+            {params?.has("error") && !reset && <p role="alert">{failed}</p>}
+            {params?.has("changed") && (
+              <p role="status">
+                {l("Password updated. Sign in again.", "पासवर्ड बदल गया। फिर साइन इन करें।")}
+              </p>
+            )}
+            {params?.has("verified") && !params.has("error") && (
+              <p>{l("Sign in to continue after verification.", "पुष्टि के बाद साइन इन करें।")}</p>
+            )}
+            {!recovery && sessionError && (
+              <p role="alert">
+                {l("Unable to check your session.", "सत्र की जाँच नहीं हो सकी।")}{" "}
+                <button type="button" className="v2-text-link" onClick={() => void refetch()}>
+                  {l("Retry", "दोबारा कोशिश करें")}
+                </button>
+              </p>
+            )}
+            {pending && !signup ? (
+              <p role="status">{t("Checking account…")}</p>
+            ) : message ? (
+              <p role="status">{message}</p>
+            ) : reset && !params?.get("token") ? (
+              <p role="alert">{l("This link is invalid or expired.", "यह लिंक अमान्य है।")}</p>
+            ) : recovery && !flags?.mail ? (
+              <p>
+                {l(
+                  "Email recovery is unavailable. Contact support without sharing any password or code.",
+                  "ईमेल सेवा उपलब्ध नहीं है। मदद के लिए संपर्क करें। पासवर्ड या कोड न भेजें।",
+                )}{" "}
+                <a href="/contact">{t("Contact Utsav")}</a>
+              </p>
+            ) : (
+              <>
+                {signed && (
+                  <p>
+                    {t("Signed in as")} {session?.user.email} · <SignOut />
+                    {signup && (
+                      <>
+                        {" "}
+                        · <a href="/login?continue=1">{l("Go to workspace", "वर्कस्पेस खोलें")}</a>
+                      </>
+                    )}
+                  </p>
+                )}
+                {!signed && !recovery && flags?.google && (
                   <button
                     type="button"
-                    className="underline"
-                    onClick={async () => {
-                      await authClient.signOut();
-                    }}
+                    disabled={locked}
+                    className="v2-button v2-button-quiet"
+                    onClick={() =>
+                      run(async () => {
+                        const result = await authClient.signIn.social({
+                          provider: "google",
+                          callbackURL: base() + "?continue=1",
+                          errorCallbackURL: base() + "?error=google",
+                        });
+                        if (result.error) throw Error();
+                      })
+                    }
                   >
-                    {t("use a different account")}
+                    {l("Continue with Google", "Google से जारी रखें")}
                   </button>
-                  .
-                </div>
-              )}
-              {signup && !existingSession?.user && (
-                <label className="block text-xs font-medium">
-                  {t("Your name")}
-                  <Input
-                    required
-                    name="name"
-                    autoComplete="name"
-                    placeholder={t("Full name")}
-                    className="mt-2 h-11 rounded-sm"
-                  />
-                </label>
-              )}
-              {signup && (
-                <label className="block text-xs font-medium">
-                  {t("Organization")}
-                  <Input
-                    required
-                    name="organization"
-                    placeholder={t("Company or team")}
-                    className="mt-2 h-11 rounded-sm"
-                  />
-                </label>
-              )}
-              {(!signup || !existingSession?.user) && (
-                <>
-                  <label className="block text-xs font-medium">
-                    {t("Work email")}
-                    <Input
-                      required
-                      type="email"
-                      name="email"
-                      autoComplete="email"
-                      placeholder="you@company.com"
-                      className="mt-2 h-11 rounded-sm"
-                    />
-                  </label>
-                  <div>
-                    <label htmlFor="utsav-password">{t("Password")}</label>
-                    <div className="relative mt-2">
+                )}
+                <form onSubmit={submit}>
+                  {signup && (
+                    <label>
+                      {signed ? l("Workspace name", "वर्कस्पेस का नाम") : t("Your name")}
                       <Input
+                        key={signed ? "org" : "name"}
                         required
-                        type={showPassword ? "text" : "password"}
-                        name="password"
-                        minLength={12}
-                        autoComplete={signup ? "new-password" : "current-password"}
-                        placeholder={
-                          signup ? t("At least 12 characters") : t("Enter your password")
-                        }
-                        className="h-11 rounded-sm pr-20"
-                        id="utsav-password"
+                        minLength={2}
+                        maxLength={90}
+                        name={signed ? "organization" : "name"}
+                        autoComplete={signed ? "organization" : "name"}
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        aria-pressed={showPassword}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 min-h-9 px-2 text-xs font-semibold text-muted-foreground"
-                      >
-                        {showPassword ? t("Hide") : t("Show")}
-                      </button>
-                    </div>
-                  </div>
-                </>
+                    </label>
+                  )}
+                  {!signed && !reset && (
+                    <label>
+                      {l("Email", "ईमेल")}
+                      <Input
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        required
+                        maxLength={254}
+                      />
+                    </label>
+                  )}
+                  {!signed && !forgot && !verification && (
+                    <>
+                      <div>
+                        <label htmlFor="v5-password">{t("Password")}</label>
+                        <div className="relative">
+                          <Input
+                            id="v5-password"
+                            className="pr-20"
+                            type={show ? "text" : "password"}
+                            name="password"
+                            autoComplete={signup || reset ? "new-password" : "current-password"}
+                            required
+                            minLength={signup || reset ? 12 : 1}
+                            maxLength={128}
+                          />
+                          <button
+                            type="button"
+                            aria-pressed={show}
+                            className="absolute right-3 top-1/2 -translate-y-1/2"
+                            onClick={() => toggle(!show)}
+                          >
+                            {show ? t("Hide") : t("Show")}
+                          </button>
+                        </div>
+                      </div>
+                      {reset && (
+                        <label>
+                          {l("Confirm password", "पासवर्ड फिर से लिखें")}
+                          <Input
+                            required
+                            name="confirm"
+                            type="password"
+                            autoComplete="new-password"
+                            maxLength={128}
+                          />
+                        </label>
+                      )}
+                      {signup || reset ? (
+                        <small>{t("At least 12 characters")}</small>
+                      ) : (
+                        <a href="/login?mode=forgot">{l("Forgot password?", "पासवर्ड भूल गए?")}</a>
+                      )}
+                    </>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={locked}
+                    aria-busy={busy || (!recovery && isPending)}
+                    className="v2-button v2-button-primary"
+                  >
+                    {busy
+                      ? t("Please wait…")
+                      : forgot || verification
+                        ? l("Send link", "लिंक भेजें")
+                        : reset
+                          ? l("Update password", "पासवर्ड बदलें")
+                          : signup
+                            ? signed
+                              ? t("Create workspace")
+                              : t("Create an account")
+                            : signed
+                              ? l("Go to workspace", "वर्कस्पेस खोलें")
+                              : t("Sign in")}
+                    <ArrowRight size={16} />
+                  </button>
+                </form>
+              </>
+            )}
+            {error && (
+              <p role="alert" className="v2-form-error">
+                {error}
+              </p>
+            )}
+            {reset && <a href="/login?mode=forgot">{l("Request another link", "नया लिंक माँगें")}</a>}
+            {flags?.verify && !signed && !recovery && (
+              <a href="/login?mode=verify">{l("Resend verification email", "पुष्टि ईमेल फिर से भेजें")}</a>
+            )}
+            <p>
+              {signup || recovery ? (
+                <a href="/login">{t("Sign in")}</a>
+              ) : (
+                <a href="/signup">{signed ? t("Create a workspace") : t("Create an account")}</a>
               )}
-              <Button
-                type="submit"
-                disabled={isSubmitting || (signup && sessionPending)}
-                aria-busy={isSubmitting || (signup && sessionPending)}
-                className="v2-button v2-button-primary"
-              >
-                {isSubmitting
-                  ? t("Please wait…")
-                  : signup && sessionPending
-                    ? t("Checking account…")
-                    : signup
-                      ? t("Create workspace")
-                      : t("Sign in")}{" "}
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </form>
-            <p className="mt-6 text-center text-sm text-muted-foreground">
-              {signup ? t("Already have a workspace?") : t("New to Utsav?")}{" "}
-              <Link to={signup ? "/login" : "/signup"} className="font-semibold text-primary">
-                {signup ? t("Sign in") : t("Create an account")}
-              </Link>
             </p>
-            <p className="mt-7 text-center text-xs leading-relaxed text-muted-foreground">
-              {signup
-                ? t("Use fictional event records and a unique password of at least 12 characters.")
-                : t("Secure account access for your organization.")}
-            </p>
+            {signup && (
+              <small>
+                {l(
+                  "For evaluation with sample data. Keep private client files out of early access.",
+                  "नमूना डेटा से आज़माएँ। निजी दस्तावेज़ अपलोड न करें।",
+                )}
+              </small>
+            )}
           </div>
         </section>
         <aside className="v2-auth-visual">
@@ -1843,15 +1872,14 @@ function AuthPageForm({
               {t("Track vendors, expenses and operational records")}
             </li>
             <li>
-              <CheckCircle2 size={20} aria-hidden="true" />{" "}
-              {t("Explore all demo modules without payments")}
+              <CheckCircle2 size={20} aria-hidden="true" /> {t("Review your plan before event day")}
             </li>
           </ul>
         </aside>
       </div>
       <footer className="v2-auth-bottom">
         © {new Date().getFullYear()} {t("Utsav ·")} <Link to="/privacy">{t("Privacy")}</Link> ·{" "}
-        <Link to="/terms">{t("Demo terms")}</Link>
+        <Link to="/terms">{t("Terms")}</Link>
       </footer>
     </main>
   );

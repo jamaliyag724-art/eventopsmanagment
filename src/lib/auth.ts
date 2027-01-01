@@ -1,3 +1,4 @@
+import { deliver, providerFlags } from "./notifications.server";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
@@ -57,7 +58,38 @@ function getTrustedOrigins(baseURL: string): string[] {
 function createUtsavAuth() {
   const baseURL = getAuthBaseUrl();
 
+  const flags = providerFlags();
+  if (flags.verify && !flags.mail)
+    throw new Error("Email verification requires a configured sender.");
   return betterAuth({
+    socialProviders: flags.google
+      ? {
+          google: {
+            clientId: process.env["GOOGLE_CLIENT_ID"]!,
+            clientSecret: process.env["GOOGLE_CLIENT_SECRET"]!,
+          },
+        }
+      : {},
+    account: { accountLinking: { enabled: false } },
+    ...(flags.mail
+      ? {
+          emailVerification: {
+            sendOnSignUp: flags.verify,
+            sendOnSignIn: flags.verify,
+            autoSignInAfterVerification: false,
+            expiresIn: 3600,
+            sendVerificationEmail: async ({ user, url }) => {
+              await deliver(
+                user.email,
+                "Verify your Utsav email",
+                "Confirm your email within one hour. After verification, sign in to continue.\n\n" +
+                  url +
+                  "\n\nIgnore this if you didn't request it.",
+              );
+            },
+          },
+        }
+      : {}),
     appName: "Utsav",
     baseURL,
     basePath: "/api/auth",
@@ -82,7 +114,33 @@ function createUtsavAuth() {
       enabled: true,
       minPasswordLength: 12,
       maxPasswordLength: 128,
-      requireEmailVerification: false,
+      requireEmailVerification: flags.verify,
+      resetPasswordTokenExpiresIn: 900,
+      revokeSessionsOnPasswordReset: true,
+      ...(flags.mail
+        ? {
+            sendResetPassword: async ({ user, url }) => {
+              try {
+                await deliver(
+                  user.email,
+                  "Reset your Utsav password",
+                  "This single-use link expires in 15 minutes.\n\n" +
+                    url +
+                    "\n\nIgnore this email if you did not request a reset.",
+                );
+              } catch {
+                console.warn("Password recovery email was not delivered.");
+              }
+            },
+            onPasswordReset: async ({ user }) => {
+              await deliver(
+                user.email,
+                "Utsav password changed",
+                "Your password was reset. Sign in again on your devices. If you did not request this change, contact Utsav support immediately.",
+              ).catch(() => console.warn("Password change notification failed."));
+            },
+          }
+        : {}),
     },
     session: {
       expiresIn: 60 * 60 * 24 * 7,
@@ -91,12 +149,15 @@ function createUtsavAuth() {
         enabled: false,
       },
     },
-    // Demo has no email service; do not claim verification or recovery.
+
     rateLimit: {
       enabled: true,
       window: 60,
       max: 100,
       customRules: {
+        "/request-password-reset": { window: 300, max: 4 },
+        "/send-verification-email": { window: 300, max: 4 },
+        "/reset-password": { window: 300, max: 6 },
         "/sign-in/email": { window: 60, max: 10 },
         "/sign-up/email": { window: 300, max: 5 },
         "/change-password": { window: 60, max: 5 },

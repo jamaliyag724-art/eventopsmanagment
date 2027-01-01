@@ -2,6 +2,11 @@ import { render, screen, fireEvent, within } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import type { AnchorHTMLAttributes } from "react";
 
+// Public fixtures are anonymous. Keep Better Auth refresh timers out of jsdom teardown.
+vi.mock("@/lib/auth-client", () => ({
+  authClient: { useSession: () => ({ data: null, isPending: false, error: null }) },
+}));
+
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-router")>();
   return {
@@ -40,6 +45,6 @@ describe("Public homepage release", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("navigation", { name: "Mobile navigation" })).not.toBeInTheDocument();
     expect(open).toHaveFocus();
-    expect(screen.getByText("Does the demo charge money?")).toBeInTheDocument();
+    expect(screen.getByText("Does early access cost anything?")).toBeInTheDocument();
   });
 });

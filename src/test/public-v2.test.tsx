@@ -2,6 +2,11 @@ import { render, screen, fireEvent, within, waitFor } from "@testing-library/rea
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { AnchorHTMLAttributes } from "react";
 
+// Public fixtures are anonymous. Keep Better Auth refresh timers out of jsdom teardown.
+vi.mock("@/lib/auth-client", () => ({
+  authClient: { useSession: () => ({ data: null, isPending: false, error: null }) },
+}));
+
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-router")>();
   return {
@@ -47,21 +52,23 @@ describe("Public V2 experience", () => {
   });
   it("does not present simulated plans as real paid subscriptions", () => {
     render(<PricingPage />);
-    expect(screen.getByText("No payments or feature restrictions by plan")).toBeInTheDocument();
-    expect(
-      screen.getByRole("table", { name: "Comparison of current demo plan access" }),
-    ).toBeInTheDocument();
-    expect(
-      screen
-        .getAllByRole("link", { name: "Start free demo" })
-        .every((link) => link.getAttribute("href") === "/signup"),
-    ).toBe(true);
+    expect(screen.getByText("Available today")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Get started free" })).toHaveAttribute(
+      "href",
+      "/signup",
+    );
+    for (const plan of ["Team", "Studio"])
+      expect(screen.getByRole("link", { name: new RegExp("Join the " + plan) })).toHaveAttribute(
+        "href",
+        "/contact?plan=" + plan,
+      );
+    expect(screen.queryByText(/₹999|Yearly/)).toBeNull();
   });
   it("sends a categorized enquiry through the existing validated API", async () => {
     vi.mocked(submitContactEnquiry).mockResolvedValue({ success: true });
     render(<ContactPage />);
     fireEvent.change(screen.getByLabelText(/Full name/), { target: { value: "Sample User" } });
-    fireEvent.change(screen.getByLabelText(/Work email/), {
+    fireEvent.change(screen.getByLabelText(/Email/), {
       target: { value: "sample@example.com" },
     });
     fireEvent.change(screen.getByLabelText("Enquiry type"), {
@@ -89,7 +96,7 @@ describe("Public V2 experience", () => {
     vi.mocked(submitContactEnquiry).mockRejectedValue(new Error("network"));
     render(<ContactPage />);
     fireEvent.change(screen.getByLabelText(/Full name/), { target: { value: "Sample User" } });
-    fireEvent.change(screen.getByLabelText(/Work email/), {
+    fireEvent.change(screen.getByLabelText(/Email/), {
       target: { value: "sample@example.com" },
     });
     fireEvent.change(screen.getByLabelText(/Your message/), {
@@ -133,5 +140,30 @@ it("does not publish unconfigured contact channels", () => {
     expect(container.querySelector('a[href^="tel:"],a[href^="https://wa.me/"]')).toBeNull();
   } finally {
     vi.unstubAllEnvs();
+  }
+});
+
+it("switches between real workspace screenshots on Platform", () => {
+  render(<PublicContentPage page="features" />);
+  const tabs = screen.getByRole("group", { name: "Workspace screens" });
+  fireEvent.click(within(tabs).getByRole("button", { name: "Finance" }));
+  expect(screen.getByRole("table", { name: "Expenses" })).toHaveTextContent("Kite Audio");
+  const dialog = document.querySelector("dialog")!;
+  dialog.showModal = () => {
+    dialog.open = true;
+  };
+  fireEvent.click(screen.getByRole("button", { name: "Open full screen" }));
+  expect(screen.getByRole("img", { name: /Finance —/ })).toHaveAttribute("src", "/v5-finance.webp");
+});
+it("prefills a plan enquiry without starting a subscription", () => {
+  history.replaceState(null, "", "/contact?plan=Team");
+  try {
+    render(<ContactPage />);
+    expect(screen.getByLabelText("Enquiry type")).toHaveValue("Team waitlist");
+    expect(screen.getByLabelText(/Your message/)).toHaveValue(
+      "Please add me to the Utsav Team waitlist and email me when the plan is available.",
+    );
+  } finally {
+    history.replaceState(null, "", "/");
   }
 });

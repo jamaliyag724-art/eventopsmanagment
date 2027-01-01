@@ -1,3 +1,4 @@
+import { discardBudget } from "@/lib/budget-draft";
 import type { Dispatch, SetStateAction } from "react";
 import { ChevronDown, ChevronRight, Bell, Menu, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -56,6 +57,7 @@ export function Topbar({
     try {
       const result = await signOutCurrentSession();
       if (!result.success) throw new Error("Unable to sign out.");
+      discardBudget();
       cache.clear();
       window.location.replace("/login");
     } catch {

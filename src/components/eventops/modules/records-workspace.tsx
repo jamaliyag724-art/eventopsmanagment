@@ -168,7 +168,7 @@ function RecordTable({
         maximumFractionDigits: 2,
       }).format(Number(value));
     if (field.type === "select") return prettyStatus(value);
-    return value.replace("T", " · ");
+    return field.type === "datetime" ? value.replace("T", " · ") : value;
   };
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["tenant", organizationId] });

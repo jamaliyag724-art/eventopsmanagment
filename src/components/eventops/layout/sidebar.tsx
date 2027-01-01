@@ -109,7 +109,7 @@ export function Sidebar({
                     {active?.name ?? "Select workspace"}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {active ? active.demoPlan + " · demo" : "No active workspace"}
+                    {active ? "Early access" : "No active workspace"}
                   </p>
                 </div>
                 <ChevronsUpDown className="h-4 w-4" />

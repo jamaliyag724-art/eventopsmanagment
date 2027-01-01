@@ -101,17 +101,11 @@ export const Route = createRootRouteWithContext<{
         href: appCss,
       },
       {
-        rel: "preconnect",
-        href: "https://fonts.googleapis.com",
-      },
-      {
-        rel: "preconnect",
-        href: "https://fonts.gstatic.com",
+        rel: "preload",
+        href: "/v5-manrope.woff2",
+        as: "font",
+        type: "font/woff2",
         crossOrigin: "anonymous",
-      },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap",
       },
       {
         rel: "icon",
@@ -144,7 +138,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({
-    select: (state) => state.location.pathname,
+    select: (state) => state.resolvedLocation?.pathname ?? state.location.pathname,
   });
   const changingPage = useRouterState({ select: (state) => state.isLoading });
   const workspaceRoute = pathname.startsWith("/app") || pathname.startsWith("/admin");
@@ -167,16 +161,10 @@ function RootComponent() {
   }, [pathname]);
   return (
     <QueryClientProvider client={queryClient}>
-      <div
-        key={pathname}
-        className={`utsav-route-stage${publicRoute ? " utsav-public-route-stage" : ""}`}
-      >
-        {publicRoute && changingPage && (
-          <div className="u3-loading" role="status">
-            <img src="/utsav-hindi-favicon.svg" width={24} height={24} alt="" />
-            Loading Utsav…
-          </div>
-        )}
+      {publicRoute && changingPage && (
+        <div role="status" className="v5-progress" aria-label="Loading Utsav" />
+      )}
+      <div className={`utsav-route-stage${publicRoute ? " utsav-public-route-stage" : ""}`}>
         <Suspense fallback={<RouteLoadingSkeleton workspace={workspaceRoute} />}>
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <Outlet />

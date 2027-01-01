@@ -13,12 +13,12 @@ export const PUBLIC_PAGES = {
     "Organize conferences, exhibitions, weddings and cultural events with shared plans, responsibilities and budgets.",
   ],
   "/pricing": [
-    "Free Event Management Demo & Simulated Plans | Utsav",
-    "Explore Utsav's academic demo and simulated Free, Team and Studio plans. No real payments or subscriptions.",
+    "Free Early Access & Planned Subscriptions | Utsav",
+    "Explore Utsav for free with sample events. Join the waitlist for future Team or Studio subscriptions. No card needed.",
   ],
   "/about": [
     "About Utsav | From Vision to Celebration",
-    "Meet Utsav, an India-inspired academic event operations project connecting planning, people and execution.",
+    "Meet Utsav, an event workspace built in India, connecting planning, people and execution.",
   ],
   "/contact": [
     "Contact Utsav | Event Operations Enquiries",
@@ -26,9 +26,9 @@ export const PUBLIC_PAGES = {
   ],
   "/privacy": [
     "Privacy Information | Utsav",
-    "Privacy information for the Utsav academic demonstration.",
+    "Privacy information for the Utsav early access service.",
   ],
-  "/terms": ["Demo Terms | Utsav", "Usage information for the Utsav academic demonstration."],
+  "/terms": ["Early Access Terms | Utsav", "Usage information for the Utsav early access service."],
   "/cookies": [
     "Cookie Information | Utsav",
     "Information about authentication cookies and optional aggregate traffic counts.",

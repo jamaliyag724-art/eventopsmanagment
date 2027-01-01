@@ -1,4 +1,7 @@
 export const hindi: Record<string, string> = {
+  "View preview": "झलक देखें",
+  "Reserve the venue, assign equipment and confirm the setup schedule.":
+    "स्थल बुक करें, उपकरण बाँटें और तैयारी का समय तय करें।",
   "Conferences & summits": "सम्मेलन और शिखर बैठकें",
   "Professional conference in India": "भारत में सम्मेलन",
   "Coordinate speakers, session schedules, venue logistics and operational deadlines.":
@@ -448,8 +451,8 @@ export const hindi: Record<string, string> = {
   "The demo stores account names and emails, password hashes and authentication sessions, workspace membership, event records, enquiries, and uploaded demo documents in PostgreSQL. Do not upload confidential or personal records.":
     "नाम, ईमेल, पासवर्ड हैश, सत्र, सदस्यता, कार्यक्रम, संदेश और नमूना फ़ाइलें PostgreSQL में रखी जाती हैं। गोपनीय या निजी रिकॉर्ड न डालें।",
   "Hosting and traffic": "होस्टिंग और ट्रैफ़िक",
-  "The deployment uses Vercel hosting, Neon PostgreSQL, and Google Fonts. If enabled, aggregate public page counts store a page path, UTC day and count, not a visitor ID. Hosting providers may have their own request logs.":
-    "Vercel, Neon PostgreSQL और Google Fonts का इस्तेमाल होता है। वैकल्पिक गणना में पथ, यूटीसी दिन और संख्या रहती है, विज़िटर आईडी नहीं। होस्टिंग प्रदाताओं के अपने लॉग हो सकते हैं।",
+  "The deployment uses Vercel hosting, Neon PostgreSQL, and self-hosted fonts. If enabled, aggregate public page counts store a page path, UTC day and count, not a visitor ID. Hosting providers may have their own request logs.":
+    "Vercel, Neon PostgreSQL और स्थानीय फ़ॉन्ट का इस्तेमाल होता है। वैकल्पिक गणना में पथ, यूटीसी दिन और संख्या रहती है, विज़िटर आईडी नहीं। होस्टिंग प्रदाताओं के अपने लॉग हो सकते हैं।",
   "Access and retention": "पहुँच और अवधि",
   "Workspace access is role restricted. Platform administrators can review operational metadata. Exact retention, backup and deletion procedures need confirmation by the operator.":
     "भूमिका के अनुसार पहुँच मिलती है। व्यवस्थापक मेटाडेटा देख सकते हैं। डेटा रखने, बैकअप और हटाने की प्रक्रिया की पुष्टि बाकी है।",
@@ -489,3 +492,76 @@ export const hindi: Record<string, string> = {
   "Academic demo · Legal review required before commercial use.":
     "शैक्षणिक डेमो · व्यावसायिक उपयोग से पहले कानूनी समीक्षा ज़रूरी है",
 };
+
+Object.assign(hindi, {
+  "Free early access": "शुरुआती एक्सेस मुफ़्त",
+  Pricing: "मूल्य",
+  "Get started free": "मुफ़्त शुरू करें",
+  "Early access · No card required.": "शुरुआती एक्सेस · कार्ड की ज़रूरत नहीं।",
+  "Try the workspace": "वर्कस्पेस आज़माएँ",
+  Email: "ईमेल",
+  "Build your event plan.": "आयोजन की योजना बनाएँ।",
+  "Start with sample data. No card required.": "नमूना डेटा से शुरू करें। कार्ड ज़रूरी नहीं है।",
+  "Keep sample documents with the event they belong to.": "नमूना दस्तावेज़ उनके आयोजन के साथ रखें।",
+  "Manage members and their workspace roles.": "सदस्यों और उनकी भूमिकाओं का प्रबंधन करें।",
+  "Organizers, agencies and event crews who need one plan for tasks, suppliers and spending.":
+    "आयोजक, एजेंसियाँ और टीमें जो काम, वेंडर और खर्च साथ रखना चाहती हैं।",
+  "Does early access cost anything?": "क्या शुरुआती एक्सेस के लिए शुल्क है?",
+  "Early access costs ₹0. A waitlist request never authorizes a payment.":
+    "शुरुआती एक्सेस ₹0 है। प्रतीक्षा सूची में जुड़ने से कोई भुगतान नहीं होता।",
+  "Yes. Check file and storage limits in Documents. Use sample files without personal or confidential information.":
+    "हाँ। दस्तावेज़ में सीमाएँ देखें। निजी जानकारी वाली फ़ाइलों का उपयोग न करें।",
+  "Learn how workspace access and storage work.": "वर्कस्पेस और स्टोरेज के बारे में जानें।",
+  "Ask about a feature, request a walkthrough or get help with your workspace.":
+    "सुविधाओं, वर्कस्पेस या परिचय के लिए संपर्क करें।",
+  "Online support for teams across India": "पूरे भारत की टीमों के लिए ऑनलाइन सहायता",
+  "Your enquiry has been saved. For a time-sensitive question, use the contact options on this page.":
+    "आपका संदेश मिल गया है। ज़रूरी सवाल के लिए इस पेज पर दिए संपर्क विकल्प देखें।",
+  "We store your enquiry for follow-up. You may receive an email about it. Never send passwords or private files.":
+    "आपकी पूछताछ का रिकॉर्ड रखा जाता है। आपको संबंधित ईमेल मिल सकता है। पासवर्ड या निजी फ़ाइलें न भेजें।",
+  "Review your plan before event day": "आयोजन से पहले योजना देखें",
+  Terms: "शर्तें",
+  "Choose who can work on your event.": "आयोजन के लिए अपनी टीम चुनें।",
+  "Members see their workspace. Roles control what they can change. Use sample records during early access.":
+    "सदस्य अपना वर्कस्पेस देखते हैं। भूमिका के अनुसार बदलाव कर सकते हैं। अभी नमूना डेटा इस्तेमाल करें।",
+  "How access works": "एक्सेस कैसे मिलता है",
+  "Plan your first event in rupees.": "पहले आयोजन का बजट रुपये में बनाएँ।",
+  "Bring your event team together.": "अपनी टीम को साथ लाएँ।",
+  "Set up your first task board.": "अपना पहला टास्क बोर्ड बनाएँ।",
+  "Try Utsav with a sample event.": "नमूना आयोजन से उत्सव आज़माएँ।",
+  "Open full screen": "पूरी स्क्रीन पर देखें",
+  "Workspace screens": "वर्कस्पेस के दृश्य",
+  "See upcoming dates, cities and budgets together.": "तारीख, शहर और बजट साथ देखें।",
+  "Find blocked tasks before the event starts.": "आयोजन से पहले रुके हुए काम देखें।",
+  "Check each expense against its event and vendor.": "हर खर्च से जुड़ा आयोजन और वेंडर देखें।",
+  "Keep your suppliers and their services in one directory.": "वेंडर और उनकी सेवाओं की एक सूची रखें।",
+  "Team waitlist": "Team प्रतीक्षा सूची",
+  "Studio waitlist": "Studio प्रतीक्षा सूची",
+});
+Object.assign(hindi, {
+  "Your message goes to the Utsav team.": "आपका संदेश उत्सव टीम तक पहुँचेगा।",
+  "Privacy during early access": "शुरुआती एक्सेस में गोपनीयता",
+  "Use sample event records during early access. Keep private documents and sensitive personal data out of the workspace.":
+    "शुरुआती एक्सेस में नमूना आयोजन रखें। गोपनीय दस्तावेज़ या निजी जानकारी अपलोड न करें।",
+  "Utsav stores account names and emails, password hashes and authentication sessions, workspace membership, event records, enquiries, and uploaded sample documents in PostgreSQL. Do not upload confidential or personal records.":
+    "नाम, ईमेल, पासवर्ड हैश, सत्र, सदस्यता, आयोजन, संदेश और नमूना फ़ाइलें PostgreSQL में रखी जाती हैं। गोपनीय या निजी रिकॉर्ड न डालें।",
+  "Email and sign-in": "ईमेल और साइन इन",
+  "When enabled, Resend processes email addresses and messages for recovery, verification and enquiry receipts. If you choose Google sign-in, Google shares basic account information with Utsav. A waitlist request includes permission to follow up about the selected plan.":
+    "सुविधा चालू होने पर Resend पासवर्ड, सत्यापन और पूछताछ से जुड़े ईमेल भेजता है। Google से साइन इन करने पर प्रोफ़ाइल की जानकारी मिलती है। प्रतीक्षा सूची से जुड़ने पर हम उस योजना के संबंध में संपर्क कर सकते हैं।",
+  "Use the contact enquiry form to request help with your data. This is not a verified privacy contact or a legally reviewed rights process.":
+    "अपने डेटा के लिए संपर्क फ़ॉर्म से मदद माँगें। यह कानूनी समीक्षा वाली प्रक्रिया नहीं है।",
+  "Early access terms": "शुरुआती एक्सेस की शर्तें",
+  "Early access is for evaluation with sample data. Keep independent records for any live event.":
+    "नमूना डेटा से परीक्षण करें। वास्तविक आयोजनों के रिकॉर्ड अलग रखें।",
+  "Using Utsav": "उत्सव का उपयोग",
+  "Access and waitlists": "एक्सेस और प्रतीक्षा सूची",
+  "Early access is free. A waitlist request is stored as an enquiry so we can contact you about the selected plan. We do not collect payment details or start subscriptions.":
+    "शुरुआती एक्सेस मुफ़्त है। प्रतीक्षा सूची का अनुरोध संपर्क के लिए रखा जाता है। भुगतान विवरण नहीं लिए जाते और कोई सदस्यता शुरू नहीं होती।",
+  "Hosting and data may change. No uptime guarantee, support commitment, or commercial contractual terms are offered.":
+    "होस्टिंग और डेटा बदल सकते हैं। अपटाइम या सहायता की गारंटी नहीं दी जाती।",
+  "Cookies and browser storage": "कुकीज़ और ब्राउज़र स्टोरेज",
+  "Preferences and event drafts": "पसंद और आयोजन के ड्राफ़्ट",
+  "Language and autoplay preferences use local storage. Continuing from the calculator puts a draft in this tab’s session storage. It can be imported for 30 minutes. Saving or discarding it clears the draft. Close the tab on a shared device.":
+    "भाषा और ऑटोप्ले की पसंद ब्राउज़र में रहती है। बजट का ड्राफ़्ट इसी टैब में 30 मिनट तक इस्तेमाल कर सकते हैं। सेव करने या हटाने पर ड्राफ़्ट मिट जाता है। साझा डिवाइस पर टैब बंद करें।",
+  "Early access · For evaluation with sample data.": "शुरुआती एक्सेस · नमूना डेटा से परीक्षण करें।",
+});

@@ -68,27 +68,36 @@ function Progress({ label, value }: { label: string; value: number }) {
   );
 }
 
-function TaskRows({ assignment }: { assignment: string }) {
+function TaskRows({ assignment, upcoming = false }: { assignment: string; upcoming?: boolean }) {
   const t = useT();
 
+  const hi = useHindi();
+  if (upcoming && tasks.every((task) => task.status === "Complete"))
+    return <p>{hi ? "सभी काम पूरे हो गए हैं।" : "All tasks complete."}</p>;
   return (
     <div className="v2-preview-list">
-      {tasks.map((task, i) => (
-        <div key={task.name} className="v2-preview-row">
-          {i === 0 ? (
-            <CheckCircle2 className="v2-icon-done" aria-hidden="true" />
-          ) : (
-            <Circle aria-hidden="true" />
-          )}
-          <div>
-            <strong>{i === 1 ? assignment : t(task.name ?? "")}</strong>
-            <small>{t(task.who ?? "")}</small>
+      {tasks.map((task, i) =>
+        upcoming && task.status === "Complete" ? null : (
+          <div key={task.name} className="v2-preview-row">
+            {task.status === "Complete" ? (
+              <CheckCircle2 className="v2-icon-done" aria-hidden="true" />
+            ) : (
+              <Circle aria-hidden="true" />
+            )}
+            <div>
+              <strong>{i === 1 ? assignment : t(task.name ?? "")}</strong>
+              <small>{t(task.who ?? "")}</small>
+            </div>
+            <span
+              className={
+                task.status === "Complete" ? "v2-sample-status positive" : "v2-sample-status"
+              }
+            >
+              {t(task.due ?? "")}
+            </span>
           </div>
-          <span className={i === 0 ? "v2-sample-status positive" : "v2-sample-status"}>
-            {t(task.due ?? "")}
-          </span>
-        </div>
-      ))}
+        ),
+      )}
     </div>
   );
 }
@@ -181,7 +190,6 @@ export function ProductPreview({ compact = false }: { compact?: boolean }) {
               </option>
             ))}
           </select>
-        
         </div>
       )}
       {tour && (
@@ -289,7 +297,7 @@ export function ProductPreview({ compact = false }: { compact?: boolean }) {
                     <ClipboardList size={16} aria-hidden="true" />
                     <strong>{t("Next up")}</strong>
                   </div>
-                  <TaskRows assignment={e[hi ? 10 : 9]} />
+                  <TaskRows upcoming assignment={e[hi ? 10 : 9]} />
                 </div>
               </div>
             </>
