@@ -108,7 +108,15 @@ function LegacyAdmin({
   async function change(
     kind: "user" | "organization" | "enquiry",
     id: string,
-    status: "enabled" | "disabled" | "NEW" | "REVIEWED" | "CLOSED",
+    status:
+      | "enabled"
+      | "disabled"
+      | "NEW"
+      | "REVIEWED"
+      | "CONTACTED"
+      | "DISCUSSION"
+      | "CONVERTED"
+      | "CLOSED",
   ) {
     if (!confirm("Apply this change?")) return;
     setBusy(true);
@@ -192,19 +200,35 @@ function LegacyAdmin({
                       {e.email} · {e.phone} · {new Date(e.createdAt).toLocaleDateString("en-IN")}
                     </p>
                     <p className="whitespace-pre-wrap break-words text-sm">{e.message}</p>
-                    <div className="flex gap-2 items-center text-xs">
-                      {e.status}
-                      {(["NEW", "REVIEWED", "CLOSED"] as const).map((s) => (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          key={s}
-                          disabled={busy || e.status === s}
-                          onClick={() => void change("enquiry", e.id, s)}
+                    <div className="flex gap-2 items-center text-sm">
+                      <label>
+                        Follow-up status{" "}
+                        <select
+                          className="rounded border p-2"
+                          disabled={busy}
+                          value={e.status}
+                          onChange={(event) =>
+                            void change(
+                              "enquiry",
+                              e.id,
+                              event.target.value as Parameters<typeof change>[2],
+                            )
+                          }
                         >
-                          {s}
-                        </Button>
-                      ))}
+                          {Object.entries({
+                            NEW: "New",
+                            REVIEWED: "Reviewed",
+                            CONTACTED: "Contacted",
+                            DISCUSSION: "In discussion",
+                            CONVERTED: "Converted",
+                            CLOSED: "Closed",
+                          }).map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                     </div>
                   </div>
                 ))}

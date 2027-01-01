@@ -10,17 +10,21 @@ const pageContent: Record<
   { title: string; summary: string; sections: [string, string][] }
 > = {
   privacy: {
-    title: "Demo privacy information",
+    title: "Privacy during early access",
     summary:
-      "Utsav is an academic demonstration. This describes the intended demo data handling, not a finalized commercial privacy policy.",
+      "Use sample event records during early access. Keep private documents and sensitive personal data out of the workspace.",
     sections: [
       [
         "Account and workspace data",
-        "The demo stores account names and emails, password hashes and authentication sessions, workspace membership, event records, enquiries, and uploaded demo documents in PostgreSQL. Do not upload confidential or personal records.",
+        "Utsav stores account names and emails, password hashes and authentication sessions, workspace membership, event records, enquiries, and uploaded sample documents in PostgreSQL. Do not upload confidential or personal records.",
+      ],
+      [
+        "Email and sign-in",
+        "When enabled, Resend processes email addresses and messages for recovery, verification and enquiry receipts. If you choose Google sign-in, Google shares basic account information with Utsav. A waitlist request includes permission to follow up about the selected plan.",
       ],
       [
         "Hosting and traffic",
-        "The deployment uses Vercel hosting, Neon PostgreSQL, and Google Fonts. If enabled, aggregate public page counts store a page path, UTC day and count, not a visitor ID. Hosting providers may have their own request logs.",
+        "The deployment uses Vercel hosting, Neon PostgreSQL, and self-hosted fonts. If enabled, aggregate public page counts store a page path, UTC day and count, not a visitor ID. Hosting providers may have their own request logs.",
       ],
       [
         "Access and retention",
@@ -28,26 +32,26 @@ const pageContent: Record<
       ],
       [
         "Requests",
-        "Use the contact enquiry form to request help with your demo data. This is not a verified privacy contact or a legally reviewed rights process.",
+        "Use the contact enquiry form to request help with your data. This is not a verified privacy contact or a legally reviewed rights process.",
       ],
     ],
   },
   terms: {
-    title: "Demo usage terms",
+    title: "Early access terms",
     summary:
-      "This academic project is for evaluation and demonstration, not a paid or production-grade service.",
+      "Early access is for evaluation with sample data. Keep independent records for any live event.",
     sections: [
       [
-        "Using the demo",
+        "Using Utsav",
         "Use a unique password and fictional event records. Do not attempt to access other workspaces, upload confidential files, or disrupt service.",
       ],
       [
-        "Simulated billing",
-        "All plans and payments are simulations. No money is collected, no card information is required, and no commercial subscription is offered.",
+        "Access and waitlists",
+        "Early access is free. A waitlist request is stored as an enquiry so we can contact you about the selected plan. We do not collect payment details or start subscriptions.",
       ],
       [
         "Availability",
-        "Demo hosting and data may change. No uptime guarantee, support commitment, or commercial contractual terms are offered.",
+        "Hosting and data may change. No uptime guarantee, support commitment, or commercial contractual terms are offered.",
       ],
       [
         "Review before commercial use",
@@ -56,13 +60,17 @@ const pageContent: Record<
     ],
   },
   cookies: {
-    title: "Demo cookie information",
+    title: "Cookies and browser storage",
     summary:
       "Authentication uses essential session cookies. Optional aggregate traffic does not rely on visitor identifiers.",
     sections: [
       [
         "Essential session storage",
         "Better Auth uses session cookies to keep signed-in users authenticated. Signing out should end the session. Browser settings can also remove site cookies.",
+      ],
+      [
+        "Preferences and event drafts",
+        "Language and autoplay preferences use local storage. Continuing from the calculator puts a draft in this tab’s session storage. It can be imported for 30 minutes. Saving or discarding it clears the draft. Close the tab on a shared device.",
       ],
       [
         "Traffic counts",
@@ -113,7 +121,7 @@ export function LegalPage({ kind }: { kind: LegalPageKind }) {
               </section>
             ))}
             <div className="v2-notice">
-              <p>{t("Academic demo · Legal review required before commercial use.")}</p>
+              <p>{t("Early access · For evaluation with sample data.")}</p>
             </div>
             <Link to="/contact" className="v2-button v2-button-primary">
               {t("Contact Utsav")} <ArrowRight size={17} aria-hidden="true" />

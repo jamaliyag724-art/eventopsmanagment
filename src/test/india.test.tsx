@@ -1,8 +1,15 @@
 import { render, screen, fireEvent } from "@testing-library/react";
+import { vi } from "vitest";
+import { act } from "@testing-library/react";
 import { it, expect } from "vitest";
 import { Budget, Journey } from "@/components/eventops/india";
 import { Language } from "@/components/eventops/language";
 import { ProductPreview } from "@/components/eventops/public-product-preview";
+// Public fixtures are anonymous. Keep Better Auth refresh timers out of jsdom teardown.
+vi.mock("@/lib/auth-client", () => ({
+  authClient: { useSession: () => ({ data: null, isPending: false, error: null }) },
+}));
+
 it("keeps the sample rupee allocation within budget", () => {
   render(<Budget />);
   const sliders = screen.getAllByRole("slider");
@@ -26,10 +33,18 @@ it("switches language without losing the selected stage", () => {
   expect(screen.getByText("Set a budget and choose a venue.")).toBeInTheDocument();
 });
 it("pauses for a manually selected festival and changes its task and budget", () => {
-  render(<ProductPreview />);
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "1" } });
-  expect(screen.getByText("Book garba ensemble")).toBeInTheDocument();
-  expect(screen.getByRole("combobox")).toHaveValue("1");
-  fireEvent.click(screen.getByText("Finance"));
-  expect(screen.getByText("₹3.76L")).toBeInTheDocument();
+  vi.useFakeTimers();
+  try {
+    render(<ProductPreview />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "1" } });
+    expect(screen.getByText("Book garba ensemble")).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(9000);
+    });
+    expect(screen.getByRole("combobox")).toHaveValue("1");
+    fireEvent.click(screen.getByText("Finance"));
+    expect(screen.getByText("₹3.76L")).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
 });

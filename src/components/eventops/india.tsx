@@ -1,5 +1,7 @@
+import { allocateBudget, discardBudget, storeBudget, eventKinds } from "@/lib/budget-draft";
+import { authClient } from "@/lib/auth-client";
 import { useEffect, useState, useRef } from "react";
-import { Pause, Play, ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useHindi } from "./language";
 const greetings = [
   ["hi", "नमस्ते"],
@@ -15,25 +17,68 @@ const greetings = [
   ["or", "ନମସ୍କାର"],
   ["ur", "السلام علیکم"],
 ] as const;
+export function useStillMode() {
+  const [still, update] = useState(false);
+  useEffect(() => {
+    const change = () => {
+      try {
+        update(localStorage.getItem("utsav-still") === "yes");
+      } catch {
+        /* local state only */
+      }
+    };
+    const local = (event: Event) => update(Boolean((event as CustomEvent).detail));
+    change();
+    window.addEventListener("storage", change);
+    window.addEventListener("utsav-motion", local);
+    return () => {
+      window.removeEventListener("storage", change);
+      window.removeEventListener("utsav-motion", local);
+    };
+  }, []);
+  return still;
+}
+export function MotionChoice() {
+  const still = useStillMode(),
+    hi = useHindi();
+  return (
+    <label className="v5-motion">
+      <input
+        type="checkbox"
+        checked={still}
+        onChange={(event) => {
+          const on = event.target.checked;
+          try {
+            localStorage.setItem("utsav-still", on ? "yes" : "no");
+          } catch {
+            /* local state only */
+          }
+          window.dispatchEvent(new CustomEvent("utsav-motion", { detail: on }));
+        }}
+      />
+      {hi ? "अपने आप बदलना बंद करें" : "Disable autoplay"}
+    </label>
+  );
+}
 export function useCycle(count: number, ms: number) {
+  const still = useStillMode();
   const [index, set] = useState(0),
+    [reduced, reduce] = useState(false),
     [paused, pause] = useState(false);
   useEffect(() => {
     const q = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    if (q?.matches) pause(true);
-    const stop = () => {
-      if (q?.matches) pause(true);
-    };
+    const stop = () => reduce(!!q?.matches);
+    stop();
     q?.addEventListener?.("change", stop);
     return () => q?.removeEventListener?.("change", stop);
   }, []);
   useEffect(() => {
-    if (paused) return;
+    if (paused || reduced || still) return;
     const id = setInterval(() => {
       if (!document.hidden) set((i) => (i + 1) % count);
     }, ms);
     return () => clearInterval(id);
-  }, [paused, count, ms]);
+  }, [paused, reduced, still, count, ms]);
   return {
     index,
     paused,
@@ -45,9 +90,8 @@ export function useCycle(count: number, ms: number) {
   };
 }
 export function Greeting() {
-  const c = useCycle(greetings.length, 3200),
-    [lang, word] = greetings[c.index]!,
-    hi = useHindi();
+  const c = useCycle(greetings.length, 5600),
+    [lang, word] = greetings[c.index]!;
   return (
     <div className="i-hello">
       <span key={lang} lang={lang} dir="auto">
@@ -172,9 +216,10 @@ const gallery = [
   ["conference", "Conference", "सम्मेलन", "Bengaluru", "बेंगलुरु", "Venues & speakers", "स्थल और वक्ता"],
 ] as const;
 export function Gallery() {
+  const still = useStillMode();
   const rail = useRef<HTMLDivElement>(null),
     hi = useHindi();
-  const [paused, setPaused] = useState(false);
+
   const controls = useRef({
     paused: false,
     hover: false,
@@ -188,8 +233,7 @@ export function Gallery() {
     const state = controls.current;
     const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     const preference = () => {
-      state.paused = !!motion?.matches;
-      setPaused(state.paused);
+      state.paused = still || !!motion?.matches;
     };
     preference();
     motion?.addEventListener?.("change", preference);
@@ -242,13 +286,16 @@ export function Gallery() {
     window.addEventListener("pointercancel", up);
     state.move = (dir) => {
       if (!period) return;
-      const by = (dir * period) / gallery.length;
-      if (motion?.matches) {
+      const width = period / gallery.length;
+      const position = (tween ? tween.from + tween.by : r.scrollLeft) / width;
+      const target = dir > 0 ? Math.floor(position + 0.01) + 1 : Math.ceil(position - 0.01) - 1;
+      const by = target * width - r.scrollLeft;
+      if (state.paused) {
         r.scrollLeft += by;
         return;
       }
       tween = { start: performance.now(), from: r.scrollLeft, by };
-      state.hold = performance.now() + 1700;
+      state.hold = performance.now() + 4200;
     };
     function tick(now: number) {
       frame = 0;
@@ -288,17 +335,16 @@ export function Gallery() {
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
     };
-  }, []);
+  }, [still]);
   return (
     <section className="v2-section i-gallery">
       <div className="v2-container">
         <div className="i-row">
           <div>
             <p className="v2-eyebrow">{hi ? "नमूना आयोजन" : "Sample event plans"}</p>
-            <h2>{hi ? "भारत के रंग।" : "Celebrate India."}</h2>
+            <h2>{hi ? "हर आयोजन के लिए एक योजना।" : "See what each celebration needs."}</h2>
           </div>
           <div>
-
             {[-1, 1].map((n) => (
               <button
                 type="button"
@@ -404,45 +450,96 @@ export function Budget() {
   const hi = useHindi(),
     [total, setTotal] = useState("1000000"),
     [parts, set] = useState(base);
-  const amt = Number(total),
-    sum = parts.reduce((a, b) => a + b, 0);
-  let last = 0;
-  const rows = parts.map((v, i) => {
-    const start = last;
-    last += v;
-    return {
-      amount: Math.round((amt * last) / 100) - Math.round((amt * start) / 100),
-      color: "var(--slice" + i + ")",
-      start,
-      end: last,
-    };
-  });
+  const [city, setCity] = useState(""),
+    [kind, setKind] = useState<string>("Festival"),
+    [guests, setGuests] = useState("250"),
+    [error, setError] = useState(false);
+  const { data } = authClient.useSession();
+  const amt = Number(total);
+  const { rows: allocations, used: sum, remaining } = allocateBudget(amt, parts);
+  const rows = allocations.map((row, i) => ({ ...row, color: "var(--slice" + i + ")" }));
   const chart = rows
     .map((r) => r.color + " " + r.start + "% " + r.end + "%")
     .concat("var(--v2-tint) " + sum + "% 100%")
     .join(",");
   return (
-    <section className="v2-section v2-section-tint">
+    <section className="v2-section v2-section-tint" id="budget">
       <div className="v2-container i-budget">
         <div>
-          <p className="v2-eyebrow">
-            {hi ? "उदाहरण • सहेजा नहीं जाएगा" : "Try a sample budget · Not saved"}
-          </p>
+          <p className="v2-eyebrow">{hi ? "बजट कैलकुलेटर" : "Event budget calculator"}</p>
           <h2>{hi ? "खर्च की योजना बनाएँ।" : "Where will your budget go?"}</h2>
           <label>
             {hi ? "कुल बजट (₹)" : "Total budget (₹)"}
             <input
               inputMode="numeric"
-              value={total}
-              onChange={(e) => setTotal(e.target.value.replace(/[^0-9]/g, "").slice(0, 9))}
+              value={total ? amt.toLocaleString("en-IN") : ""}
+              onChange={(e) => {
+                const input = e.currentTarget;
+                const tail = input.value
+                  .slice(input.selectionStart ?? input.value.length)
+                  .replace(/\D/g, "").length;
+                const digits = input.value.replace(/\D/g, "").slice(0, 9);
+                setTotal(digits ? String(Number(digits)) : "");
+                if (tail)
+                  requestAnimationFrame(() => {
+                    let pos = input.value.length,
+                      left = tail;
+                    while (pos > 0 && left > 0) if (/[0-9]/.test(input.value.charAt(--pos))) left--;
+                    input.setSelectionRange(pos, pos);
+                  });
+              }}
             />
           </label>
+          <fieldset className="u51-details">
+            <legend>{hi ? "आयोजन की जानकारी" : "Event details"}</legend>
+            <div className="v5-fields">
+              <label>
+                {hi ? "आयोजन" : "Event type"}
+                <select value={kind} onChange={(e) => setKind(e.target.value)}>
+                  {eventKinds.map((x, i) => (
+                    <option key={x} value={x}>
+                      {hi ? ["उत्सव", "शादी", "सम्मेलन", "संगीत समारोह", "कॉलेज उत्सव", "अन्य"][i] : x}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {hi ? "शहर" : "City"}
+                <input
+                  maxLength={100}
+                  placeholder={hi ? "जैसे अहमदाबाद" : "e.g. Ahmedabad"}
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                />
+              </label>
+              <label>
+                {hi ? "अतिथि" : "Guests"}
+                <input
+                  inputMode="numeric"
+                  value={guests}
+                  onChange={(e) => setGuests(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
+                />
+              </label>
+            </div>
+            <p>
+              {hi
+                ? "शहर और आयोजन का प्रकार ड्राफ़्ट में सेव होंगे। स्लाइडर से बजट बाँटें। अतिथियों की संख्या से प्रति व्यक्ति खर्च निकलेगा।"
+                : "City and event type are saved with your draft. Adjust the sliders to split the budget. Guest count sets the cost per person."}
+            </p>
+          </fieldset>
           <div className="i-ring" style={{ background: "conic-gradient(" + chart + ")" }}>
             <strong>{sum}%</strong>
           </div>
+          <strong>
+            {Number(guests) > 0
+              ? money(Math.round(amt / Number(guests))) + (hi ? " प्रति अतिथि" : " per guest")
+              : hi
+                ? "अतिथियों की संख्या डालें"
+                : "Enter a guest count"}
+          </strong>
           <p role="status">
             {hi ? "शेष " : "Unallocated "}
-            {money(amt - Math.round((amt * sum) / 100))}
+            {money(remaining)}
           </p>
         </div>
         <div className="i-allocation">
@@ -463,7 +560,19 @@ export function Budget() {
                 min={0}
                 max={100}
                 value={parts[i]}
-                style={{ accentColor: rows[i]!.color }}
+                className={"budget-slider-" + i}
+                aria-label={l[hi ? 1 : 0]}
+                aria-valuetext={parts[i] + "% · " + money(rows[i]!.amount)}
+                style={{
+                  backgroundImage:
+                    "linear-gradient(to right, " +
+                    rows[i]!.color +
+                    " " +
+                    parts[i] +
+                    "%, #ded8cf " +
+                    parts[i] +
+                    "%)",
+                }}
                 onChange={(e) =>
                   set(
                     parts.map((v, k) =>
@@ -474,16 +583,63 @@ export function Budget() {
               />
             </label>
           ))}
-          <button
-            type="button"
-            className="v2-button v2-button-quiet"
-            onClick={() => {
-              set(base);
-              setTotal("1000000");
-            }}
-          >
-            {hi ? "फिर से शुरू करें" : "Reset example"}
-          </button>
+          <div className="v5-budget-actions">
+            <button
+              type="button"
+              className="v2-button v2-button-primary"
+              onClick={() => {
+                const ok = storeBudget({
+                  at: Date.now(),
+                  total: amt,
+                  city: city.trim(),
+                  guests: Number(guests),
+                  eventType: kind,
+                  parts,
+                });
+                if (!ok) {
+                  setError(true);
+                  return;
+                }
+                location.assign(data?.user ? "/login?continue=1" : "/signup");
+              }}
+            >
+              {hi ? "इस बजट से आयोजन बनाएँ" : "Create event with this budget"}
+            </button>
+            <button
+              className="v2-button v2-button-quiet"
+              type="button"
+              onClick={() => window.print()}
+            >
+              {hi ? "प्रिंट / PDF" : "Print / Save PDF"}
+            </button>
+            <button
+              type="button"
+              className="v2-button v2-button-quiet"
+              onClick={() => {
+                discardBudget();
+                set(base);
+                setGuests("250");
+                setKind("Festival");
+                setCity("");
+                setError(false);
+                setTotal("1000000");
+              }}
+            >
+              {hi ? "फिर से शुरू करें" : "Reset example"}
+            </button>
+          </div>
+          {error && (
+            <p role="alert">
+              {hi
+                ? "बजट और अतिथि संख्या जाँचें। ब्राउज़र स्टोरेज चालू रखें।"
+                : "Enter a positive budget and guest count. Allow browser storage to continue."}
+            </p>
+          )}
+          <small className="v5-draft-note">
+            {hi
+              ? "ड्राफ़्ट इसी टैब में 30 मिनट के लिए उपलब्ध है। सेव करने से पहले जाँचें।"
+              : "Review before saving. Your draft stays available in this tab for 30 minutes."}
+          </small>
         </div>
       </div>
     </section>

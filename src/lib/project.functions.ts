@@ -1,3 +1,4 @@
+import { notifyEnquiry } from "./notifications.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getPrisma } from "./db";
@@ -37,6 +38,7 @@ export const submitContactEnquiry = createServerFn({ method: "POST" })
       },
       { isolationLevel: "Serializable" },
     );
+    await notifyEnquiry(enquiry.email);
     return { success: true };
   });
 export const getWorkspaceSettings = createServerFn({ method: "GET" }).handler(async () => {
@@ -212,7 +214,16 @@ export const administer = createServerFn({ method: "POST" })
       .object({
         kind: z.enum(["user", "organization", "enquiry"]),
         id,
-        status: z.enum(["enabled", "disabled", "NEW", "REVIEWED", "CLOSED"]),
+        status: z.enum([
+          "enabled",
+          "disabled",
+          "NEW",
+          "REVIEWED",
+          "CONTACTED",
+          "DISCUSSION",
+          "CONVERTED",
+          "CLOSED",
+        ]),
       })
       .strict()
       .parse(x),
@@ -221,7 +232,11 @@ export const administer = createServerFn({ method: "POST" })
     const actor = await requirePlatformAdmin();
     await getPrisma().$transaction(async (tx) => {
       if (data.kind === "enquiry") {
-        if (!["NEW", "REVIEWED", "CLOSED"].includes(data.status))
+        if (
+          !["NEW", "REVIEWED", "CONTACTED", "DISCUSSION", "CONVERTED", "CLOSED"].includes(
+            data.status,
+          )
+        )
           throw new Error("Invalid status.");
         await tx.contactEnquiry.update({ where: { id: data.id }, data: { status: data.status } });
       } else {

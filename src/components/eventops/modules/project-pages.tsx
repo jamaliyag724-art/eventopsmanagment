@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import type { CurrentUserContext } from "@/lib/auth.functions";
-import { getWorkspaceSettings, simulatePlan } from "@/lib/project.functions";
+import { getWorkspaceSettings } from "@/lib/project.functions";
 import { getOrganizationOverview } from "@/lib/overview.functions";
 import { csvCell, prettyStatus } from "@/lib/records.config";
 import {
@@ -99,7 +99,7 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
     <div className="space-y-6">
       <PageTitle
         title="Workspace settings"
-        description="Manage your account, team access and simulated subscription."
+        description="Manage your account and team access."
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <form
@@ -172,7 +172,7 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
           </label>
           <Button disabled={busy}>Change password</Button>
           <p className="text-xs text-muted-foreground">
-            Email recovery is not enabled in this academic demo. Keep your password safe.
+            <a className="underline" href="/login?mode=forgot">Forgot password?</a>
           </p>
         </form>
       </div>
@@ -187,7 +187,7 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
                     Your role: {user.organizationRole}
                   </p>
                 </div>
-                <Badge>{d.organization.demoPlan} · demo</Badge>
+                <Badge>Free early access</Badge>
               </div>
               <div className="mt-5 overflow-x-auto">
                 <table className="w-full text-left text-sm">
@@ -268,8 +268,7 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
               <div className={panel + " space-y-4"}>
                 <h2 className="font-semibold">Invite a team member</h2>
                 <p className="text-xs text-muted-foreground">
-                  No emails are sent. Share the invitation ID privately with the intended account.
-                  This demo does not verify email ownership.
+                  Share the invitation ID privately with the intended recipient. Invitation emails are not sent automatically. Verify the recipient before granting access.
                 </p>
                 <form
                   className="flex flex-wrap gap-2"
@@ -379,42 +378,11 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
               </div>
             </form>
             <div className={panel + " space-y-4"}>
-              <h2 className="font-semibold">Demo billing</h2>
-              <p className="text-sm text-muted-foreground">
-                Simulated plan selection only. No money, card details, bank account, external
-                payment gateway or feature entitlements.
-              </p>
-              <div className="grid gap-3 md:grid-cols-3">
-                {(
-                  [
-                    { id: "FREE", amount: 0 },
-                    { id: "TEAM", amount: 999 },
-                    { id: "STUDIO", amount: 2499 },
-                  ] as const
-                ).map((p) => (
-                  <div key={p.id} className="rounded-lg border p-4">
-                    <h3 className="font-semibold">{prettyStatus(p.id)}</h3>
-                    <p className="mt-2 text-xl">
-                      {inr(p.amount)}{" "}
-                      <span className="text-xs text-muted-foreground">simulated</span>
-                    </p>
-                    <Button
-                      className="mt-4 w-full"
-                      variant={d.organization.demoPlan === p.id ? "secondary" : "outline"}
-                      disabled={busy || !d.admin || d.organization.demoPlan === p.id}
-                      onClick={() =>
-                        void action(
-                          () => simulatePlan({ data: { plan: p.id } }),
-                          "Demo plan updated. No actual charge.",
-                        )
-                      }
-                    >
-                      {d.organization.demoPlan === p.id ? "Current plan" : "Simulate selection"}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-              {d.payments.map((p) => (
+              <h2 className="font-semibold">Free early access</h2>
+<p className="text-sm">₹0 · No card or recurring charges. Use sample records for evaluation.</p>
+<a href="/pricing" className="underline">See planned subscriptions →</a>
+{d.payments.length>0&&<p className="text-sm">Previous billing simulations · no charges</p>}
+{d.payments.map((p) => (
                 <div className="flex justify-between border-t pt-2 text-sm" key={p.id}>
                   <span>
                     {prettyStatus(p.plan)} · {new Date(p.createdAt).toLocaleDateString("en-IN")}
