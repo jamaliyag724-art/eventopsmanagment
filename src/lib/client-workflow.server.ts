@@ -67,11 +67,14 @@ const requestSelect = {
 async function transaction<T>(fn: (tx: Tx) => Promise<T>) {
   requireClientWorkflow();
   // Concurrent approve, revise, send, or conversion operations cannot both win.
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 6; i++) {
     try {
       return await getPrisma().$transaction(fn, { isolationLevel: "Serializable" });
     } catch (e) {
-      if (!(e && typeof e === "object" && "code" in e && e.code === "P2034") || i === 2) throw e;
+      if (!(e && typeof e === "object" && "code" in e && e.code === "P2034") || i === 5) throw e;
+      // A competing transaction may still be committing. Avoid retrying in a
+      // tight loop against the same serialization conflict; all work is atomic.
+      await new Promise((resolve) => setTimeout(resolve, 25 * 2 ** i + Math.random() * 25));
     }
   }
   throw new Error("Request changed. Refresh and try again.");
