@@ -1,3 +1,4 @@
+import { recordClientActivity } from "./client-communication.server";
 import { clientServicesEnabled, seedClientServices } from "./client-services.server";
 import { getPrisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
@@ -186,6 +187,13 @@ export async function submitRequest(userId: string, input: RequestInput) {
       select: { id: true },
     });
     await audit(tx, { organizationId: org.id, userId }, row.id, "client.request.submitted");
+    await recordClientActivity(tx, {
+      requestId: row.id,
+      organizationId: org.id,
+      actorId: userId,
+      recipient: "AGENCY",
+      kind: "REQUEST_SUBMITTED",
+    });
     return row;
   });
 }
@@ -206,6 +214,13 @@ export async function reviewRequest(agency: Agency, input: ReviewInput) {
       data: { status, decisionNote: review ? null : input.note },
     });
     await audit(tx, agency, row.id, "client.request." + status.toLowerCase());
+    await recordClientActivity(tx, {
+      requestId: row.id,
+      organizationId: agency.organizationId,
+      actorId: agency.userId,
+      recipient: "CUSTOMER",
+      kind: review ? "REQUEST_REVIEWED" : "REQUEST_DECLINED",
+    });
     return { status };
   });
 }
@@ -241,6 +256,14 @@ export async function sendQuote(agency: Agency, input: QuoteInput) {
       proposalId: quote.id,
       version: quote.version,
       totalPaise: sumQuote(input.lines),
+    });
+    await recordClientActivity(tx, {
+      requestId: row.id,
+      organizationId: agency.organizationId,
+      actorId: agency.userId,
+      recipient: "CUSTOMER",
+      kind: "PROPOSAL_SENT",
+      detail: "Proposal v" + quote.version,
     });
     return quote;
   });
@@ -278,6 +301,14 @@ export async function respondToQuote(userId: string, input: DecisionInput) {
       "client.proposal." + status.toLowerCase(),
       { proposalId: quote.id, version: quote.version },
     );
+    await recordClientActivity(tx, {
+      requestId: row.id,
+      organizationId: row.organizationId,
+      actorId: userId,
+      recipient: "AGENCY",
+      kind: approve ? "PROPOSAL_APPROVED" : "REVISION_REQUESTED",
+      detail: "Proposal v" + quote.version,
+    });
     return { status };
   });
 }
@@ -309,6 +340,13 @@ export async function convertRequest(agency: Agency, requestId: string) {
     await tx.clientRequest.update({
       where: { id: row.id },
       data: { status: "CONVERTED", eventId: event.id },
+    });
+    await recordClientActivity(tx, {
+      requestId: row.id,
+      organizationId: agency.organizationId,
+      actorId: agency.userId,
+      recipient: "CUSTOMER",
+      kind: "EVENT_CREATED",
     });
     if (clientServicesEnabled()) await seedClientServices(tx, agency, row.id, row.services);
     await audit(tx, agency, row.id, "client.request.converted", {
