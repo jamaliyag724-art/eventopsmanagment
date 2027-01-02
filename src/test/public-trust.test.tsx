@@ -101,7 +101,11 @@ it("keeps automatic suggestions in sync and preserves manually written enquiries
   expect(input.value).toBe("We plan festivals.");
 });
 it("guards duplicate enquiries and focuses the confirmation", async () => {
-  vi.mocked(submitContactEnquiry).mockResolvedValue({ success: true });
+  let completeSubmission!: () => void;
+  const submission = new Promise<Awaited<ReturnType<typeof submitContactEnquiry>>>((resolve) => {
+    completeSubmission = () => resolve({ success: true });
+  });
+  vi.mocked(submitContactEnquiry).mockReturnValueOnce(submission);
   const { container } = render(<ContactPage />);
   fireEvent.change(screen.getByLabelText(/Full name/), { target: { value: "Sample Planner" } });
   fireEvent.change(screen.getByLabelText(/Email/), { target: { value: "planner@example.com" } });
@@ -111,7 +115,15 @@ it("guards duplicate enquiries and focuses the confirmation", async () => {
   const form = container.querySelector("form")!;
   fireEvent.submit(form);
   fireEvent.submit(form);
-  expect(await screen.findByRole("status")).toHaveFocus();
+  expect(submitContactEnquiry).toHaveBeenCalledOnce();
+  expect(form).toHaveAttribute("aria-busy", "true");
+  expect(screen.queryByRole("status")).toBeNull();
+  await act(async () => {
+    completeSubmission();
+    await submission;
+  });
+  await waitFor(() => expect(screen.getByRole("status")).toHaveFocus());
+  expect(form).toHaveAttribute("aria-busy", "false");
   expect(submitContactEnquiry).toHaveBeenCalledOnce();
 });
 it("keeps completed work in Planning and out of Next up", () => {

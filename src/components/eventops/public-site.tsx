@@ -5,7 +5,7 @@ import { signOutCurrentSession } from "@/lib/session.functions";
 import { Language, useHindi } from "./language";
 import { MotionChoice, Greeting, Gallery, Journey, Budget } from "./india";
 import { useT } from "./language";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 
 import {
@@ -1187,10 +1187,10 @@ export function ContactPage() {
       : `Please add me to the Utsav ${plan} waitlist and email me when the plan is available.`
     : "";
   const [submitted, setSubmitted] = useState(false);
-  const success = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (submitted) success.current?.focus();
-  }, [submitted]);
+  // Focus the confirmation when React attaches it, not in a later passive effect.
+  const focusConfirmation = useCallback((node: HTMLDivElement | null) => {
+    node?.focus();
+  }, []);
 
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -1283,7 +1283,7 @@ export function ContactPage() {
             <h2>{t("Send an enquiry")}</h2>
             <p>{t("Share a few details about your requirements.")}</p>
             {submitted ? (
-              <div className="v2-form-success" role="status" tabIndex={-1} ref={success}>
+              <div className="v2-form-success" role="status" tabIndex={-1} ref={focusConfirmation}>
                 <CheckCircle2 size={40} aria-hidden="true" />
                 <h3>{t("Enquiry received.")}</h3>
                 <p>
