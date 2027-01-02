@@ -1,3 +1,4 @@
+import { clientServicesEnabled, seedClientServices } from "./client-services.server";
 import { getPrisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import {
@@ -309,6 +310,7 @@ export async function convertRequest(agency: Agency, requestId: string) {
       where: { id: row.id },
       data: { status: "CONVERTED", eventId: event.id },
     });
+    if (clientServicesEnabled()) await seedClientServices(tx, agency, row.id, row.services);
     await audit(tx, agency, row.id, "client.request.converted", {
       eventId: event.id,
       proposalId: quote.id,

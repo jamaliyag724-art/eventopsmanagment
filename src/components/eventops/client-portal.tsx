@@ -1,3 +1,4 @@
+import { CustomerDelivery } from "./client-service-plan";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -32,10 +33,12 @@ import type { CurrentUserContext } from "@/lib/auth.functions";
 export function ClientPortal({
   user,
   enabled,
+  serviceTracking = false,
   agency,
 }: {
   user: CurrentUserContext | null;
   enabled: boolean;
+  serviceTracking?: boolean;
   agency: string;
 }) {
   const [error, setError] = useState<unknown>(null);
@@ -96,7 +99,12 @@ export function ClientPortal({
             </Link>
           </section>
         ) : user ? (
-          <CustomerRequests key={user.id + ":" + agency} user={user} agency={agency} />
+          <CustomerRequests
+            key={user.id + ":" + agency}
+            user={user}
+            agency={agency}
+            serviceTracking={serviceTracking}
+          />
         ) : (
           <CustomerAccess agency={agency} />
         )}
@@ -306,7 +314,15 @@ function CustomerAccess({ agency }: { agency: string }) {
     </div>
   );
 }
-function CustomerRequests({ user, agency }: { user: CurrentUserContext; agency: string }) {
+function CustomerRequests({
+  user,
+  agency,
+  serviceTracking,
+}: {
+  user: CurrentUserContext;
+  agency: string;
+  serviceTracking: boolean;
+}) {
   const [page, setPage] = useState(0);
   const [show, setShow] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -400,6 +416,10 @@ function CustomerRequests({ user, agency }: { user: CurrentUserContext; agency: 
       {data.items.map((r) => (
         <section key={r.id} className={panelClass + " space-y-4"}>
           <RequestDetails request={r} />
+          {serviceTracking && r.status === "CONVERTED" && r.event && (
+            <CustomerDelivery requestId={r.id} userId={user.id} />
+          )}
+
           {r.proposals.map((p) => (
             <div key={p.id} className="space-y-3">
               <QuoteDetails request={r} proposal={p} />

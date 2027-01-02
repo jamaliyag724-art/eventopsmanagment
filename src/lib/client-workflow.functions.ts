@@ -17,6 +17,8 @@ import {
   requestIdSchema,
 } from "./client-workflow";
 import * as workflow from "./client-workflow.server";
+import * as tracking from "./client-services.server";
+import { servicePlanRequest, serviceUpdateSchema } from "./client-services";
 
 async function agencyActor(admin = false) {
   const tenant = await requireTenantContext();
@@ -25,6 +27,7 @@ async function agencyActor(admin = false) {
 }
 export const clientWorkflowOptions = createServerFn({ method: "GET" }).handler(() => ({
   enabled: workflow.clientWorkflowEnabled(),
+  serviceTracking: tracking.clientServicesEnabled(),
 }));
 export const listClientRequests = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => pageSchema.parse(input))
@@ -54,3 +57,18 @@ export const decideClientProposal = createServerFn({ method: "POST" })
 export const convertClientRequest = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => requestIdSchema.parse(input))
   .handler(async ({ data }) => workflow.convertRequest(await agencyActor(), data.requestId));
+
+export const getAgencyServicePlan = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => servicePlanRequest.parse(input))
+  .handler(async ({ data }) => tracking.agencyServicePlan(await agencyActor(), data.requestId));
+export const getMyServicePlan = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => servicePlanRequest.parse(input))
+  .handler(async ({ data }) =>
+    tracking.customerServicePlan((await requireAccount()).user.id, data.requestId),
+  );
+export const startClientServicePlan = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => servicePlanRequest.parse(input))
+  .handler(async ({ data }) => tracking.initializeServicePlan(await agencyActor(), data.requestId));
+export const saveClientService = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => serviceUpdateSchema.parse(input))
+  .handler(async ({ data }) => tracking.updateServicePlan(await agencyActor(), data));
