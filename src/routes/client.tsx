@@ -12,7 +12,7 @@ export const Route = createFileRoute("/client")({
   loaderDeps: ({ search }) => ({ agency: search.agency }),
   loader: async () => {
     const [user, options] = await Promise.all([getCurrentUser(), clientWorkflowOptions()]);
-    return { user, enabled: options.enabled };
+    return { user, enabled: options.enabled, serviceTracking: options.serviceTracking };
   },
   head: () => ({
     meta: [
@@ -24,7 +24,9 @@ export const Route = createFileRoute("/client")({
   component: CustomerRoute,
 });
 function CustomerRoute() {
-  const { user, enabled } = Route.useLoaderData();
+  const { user, enabled, serviceTracking } = Route.useLoaderData();
   const { agency } = Route.useSearch();
-  return <ClientPortal user={user} enabled={enabled} agency={agency} />;
+  return (
+    <ClientPortal user={user} enabled={enabled} serviceTracking={serviceTracking} agency={agency} />
+  );
 }

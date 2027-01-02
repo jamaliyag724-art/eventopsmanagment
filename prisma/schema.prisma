@@ -314,6 +314,8 @@ model EventVendor {
   event        Event        @relation(fields: [eventId, organizationId], references: [id, organizationId], onDelete: Cascade)
   vendor       Vendor       @relation(fields: [vendorId, organizationId], references: [id, organizationId], onDelete: Cascade)
 
+  clientServices ClientService[]
+
   @@unique([eventId, vendorId])
   @@index([organizationId, status])
   @@map("event_vendor")
@@ -689,6 +691,7 @@ model ClientRequest {
   customer     User             @relation(fields: [customerId], references: [id], onDelete: Restrict)
   event        Event?           @relation(fields: [eventId, organizationId], references: [id, organizationId], onDelete: Restrict)
   proposals    ClientProposal[]
+  servicePlan  ClientService[]
 
   @@unique([id, organizationId])
   @@unique([eventId, organizationId])
@@ -723,4 +726,38 @@ model ClientIntake {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@map("client_intake")
+}
+
+// Agency-reported service delivery; not a booking, quote, invoice or payment.
+enum ClientServiceStatus {
+  NOT_IN_SCOPE
+  PENDING
+  SOURCING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  BLOCKED
+}
+
+model ClientService {
+  id              String              @id @default(cuid())
+  requestId       String
+  organizationId  String
+  service         String
+  status          ClientServiceStatus @default(PENDING)
+  targetDate      DateTime?           @db.Date
+  customerUpdate  String?
+  eventVendorId   String?
+  version         Int                 @default(0)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  request    ClientRequest @relation(fields: [requestId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  // The API additionally verifies that this engagement belongs to the request's exact event and tenant.
+  engagement EventVendor?  @relation(fields: [eventVendorId], references: [id], onDelete: SetNull)
+
+  @@unique([requestId, service])
+  @@index([organizationId, requestId])
+  @@index([eventVendorId])
+  @@map("client_service")
 }

@@ -1,3 +1,4 @@
+import { AgencyDelivery } from "../client-service-plan";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -231,6 +232,14 @@ export function ClientRequestsWorkspace({
               busy={busy}
               act={act}
             />
+            {feature.data.serviceTracking && active.status === "CONVERTED" && active.event && (
+              <AgencyDelivery
+                key={active.id}
+                requestId={active.id}
+                organizationId={organizationId}
+                userId={userId}
+              />
+            )}
             {active.proposals.map((p) => (
               <QuoteDetails key={p.id} request={active} proposal={p} />
             ))}
