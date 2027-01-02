@@ -1,3 +1,4 @@
+import { paymentOptions } from "./client-payments.server";
 import { managedModeEnabled } from "./managed-access";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -32,6 +33,7 @@ export const clientWorkflowOptions = createServerFn({ method: "GET" }).handler((
   managedMode: managedModeEnabled(),
   serviceTracking: tracking.clientServicesEnabled(),
   communication: communicationsEnabled(),
+  payments: paymentOptions(),
 }));
 export const listClientRequests = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => pageSchema.parse(input))
