@@ -1,3 +1,4 @@
+import { EventPayments } from "../client-payments";
 import { ClientPublications } from "../client-publications";
 import { ClientInbox, ClientConversation, communicationKey } from "../client-communication";
 import { AgencyDelivery } from "../client-service-plan";
@@ -240,6 +241,7 @@ export function ClientRequestsWorkspace({
               busy={busy}
               act={act}
             />
+            {feature.data.managedMode && active.status === "CONVERTED" && active.event && (feature.data.payments?.demo || feature.data.payments?.manual) && <EventPayments key={"payment-"+active.id} requestId={active.id} userId={userId} organizationId={organizationId} agency={true} canVerify={canToggle} flags={feature.data.payments} />}
             {feature.data.serviceTracking && active.status === "CONVERTED" && active.event && (
               <AgencyDelivery
                 key={active.id}

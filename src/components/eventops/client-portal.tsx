@@ -1,3 +1,5 @@
+import { DemoCheckout, EventPayments, checkoutPath, type PaymentFlags } from "./client-payments";
+import type { InstallmentInput } from "@/lib/client-payments";
 import { ClientPublications } from "./client-publications";
 import { ClientInbox, ClientConversation, communicationKey } from "./client-communication";
 import { CustomerDelivery } from "./client-service-plan";
@@ -40,6 +42,8 @@ export function ClientPortal({
   agency,
   managedMode = false,
   initialSignup = false,
+  payments = { demo: false, manual: false },
+  demoTarget,
 }: {
   user: CurrentUserContext | null;
   enabled: boolean;
@@ -48,6 +52,8 @@ export function ClientPortal({
   agency: string;
   managedMode?: boolean;
   initialSignup?: boolean;
+  payments?: PaymentFlags;
+  demoTarget?: InstallmentInput;
 }) {
   const [error, setError] = useState<unknown>(null);
   return (
@@ -105,6 +111,8 @@ export function ClientPortal({
               Contact Utsav
             </Link>
           </section>
+        ) : user && demoTarget && payments.demo ? (
+          <DemoCheckout key={user.id + demoTarget.installmentId} userId={user.id} target={demoTarget} />
         ) : user ? (
           <CustomerRequests
             key={user.id + ":" + agency}
@@ -113,9 +121,10 @@ export function ClientPortal({
             serviceTracking={serviceTracking}
             communication={communication}
             managedMode={managedMode}
+            payments={payments}
           />
         ) : (
-          <CustomerAccess agency={agency} initialSignup={initialSignup} />
+          <CustomerAccess agency={agency} initialSignup={initialSignup} {...(payments.demo && demoTarget ? { demoTarget } : {})} />
         )}
       </div>
       <footer className="mx-auto max-w-6xl px-5 pb-8 text-sm text-muted-foreground">
@@ -130,7 +139,7 @@ export function ClientPortal({
     </main>
   );
 }
-function CustomerAccess({ agency, initialSignup = false }: { agency: string; initialSignup?: boolean }) {
+function CustomerAccess({ agency, initialSignup = false, demoTarget }: { agency: string; initialSignup?: boolean; demoTarget?: InstallmentInput }) {
   const [signup, setSignup] = useState(initialSignup);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -141,7 +150,7 @@ function CustomerAccess({ agency, initialSignup = false }: { agency: string; ini
     retry: false,
   });
   const callback = () =>
-    location.origin + "/client" + (agency ? "?agency=" + encodeURIComponent(agency) : "");
+    location.origin + (demoTarget ? checkoutPath(demoTarget.requestId, demoTarget.installmentId) : "/client" + (agency ? "?agency=" + encodeURIComponent(agency) : ""));
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -329,12 +338,14 @@ function CustomerRequests({
   serviceTracking,
   communication,
   managedMode = false,
+  payments = { demo: false, manual: false },
 }: {
   user: CurrentUserContext;
   agency: string;
   serviceTracking: boolean;
   communication: boolean;
   managedMode?: boolean;
+  payments?: PaymentFlags;
 }) {
   const [page, setPage] = useState(0);
   const [show, setShow] = useState(false);
@@ -432,6 +443,7 @@ function CustomerRequests({
       {data.items.map((r, i) => (
         <section key={r.id} className={panelClass + " space-y-4"}>
           <RequestDetails request={r} customerView={managedMode} />
+          {managedMode && r.status === "CONVERTED" && r.event && (payments.demo || payments.manual) && <EventPayments requestId={r.id} userId={user.id} flags={payments} />}
           {communication && <ClientConversation scope={scope} requestId={r.id} />}
           {managedMode && r.status === "CONVERTED" && r.event && <ClientPublications requestId={r.id} userId={user.id}/>}
           {serviceTracking && r.status === "CONVERTED" && r.event && (

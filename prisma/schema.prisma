@@ -698,6 +698,7 @@ model ClientRequest {
   servicePlan  ClientService[]
   activities   ClientActivity[]
   publications ClientPublication[]
+  paymentInstallments ClientPaymentInstallment[]
 
   @@unique([id, organizationId])
   @@unique([eventId, organizationId])
@@ -832,4 +833,28 @@ model ClientPublication {
   @@index([requestId, createdAt])
   @@index([documentId])
   @@map("client_publication")
+}
+
+// Event installments are separate from subscription demos and internal expenses.
+// Simulation never changes the verified receipt fields or event status.
+model ClientPaymentInstallment {
+  id              String   @id @default(cuid())
+  requestId       String
+  organizationId  String
+  position        Int
+  label           String
+  amountPaise     Int
+  dueAt           DateTime @db.Date
+  demoPaidAt      DateTime?
+  verifiedPaidAt  DateTime?
+  verifiedMethod  String?
+  verifiedRef     String?
+  createdAt       DateTime @default(now())
+
+  request ClientRequest @relation(fields: [requestId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([requestId, position])
+  @@unique([organizationId, verifiedRef])
+  @@index([organizationId, requestId])
+  @@map("client_payment_installment")
 }
