@@ -48,7 +48,7 @@ export function JourneyProgress({
       </div>
       <p className="text-sm leading-relaxed text-muted-foreground">{j.next}</p>
       {j.step >= 0 && (
-        <ol aria-label="Event journey" className="grid grid-cols-4 gap-y-3 gap-x-2 lg:grid-cols-8">
+        <ol aria-label="Event journey" className="grid grid-cols-2 gap-y-3 gap-x-3 sm:grid-cols-4 xl:grid-cols-8">
           {steps.map((label, i) => (
             <li
               key={label}
@@ -76,7 +76,7 @@ export function JourneyProgress({
                   i + 1
                 )}
               </span>
-              <span>{label}</span>
+              <span className="min-w-0 break-words">{label}</span>
             </li>
           ))}
         </ol>

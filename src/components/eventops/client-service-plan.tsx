@@ -61,6 +61,7 @@ export function CustomerDelivery({
     queryFn: () => getMyServicePlan({ data: { requestId } }),
     enabled: open,
     retry: false,
+    refetchOnMount: "always",
   });
   return (
     <section className={sectionClass}>
@@ -158,6 +159,7 @@ export function AgencyDelivery({
     queryKey: ["agency-service-plan", organizationId, userId, requestId],
     queryFn: () => getAgencyServicePlan({ data: { requestId } }),
     retry: false,
+    refetchOnMount: "always",
   });
   return (
     <section className={sectionClass}>
@@ -193,7 +195,11 @@ export function AgencyDelivery({
                 proposal defines the scope.
               </p>
               <Button
-                disabled={busy || ["CANCELLED", "COMPLETED"].includes(query.data.eventStatus)}
+                disabled={
+                  busy ||
+                  query.isFetching ||
+                  ["CANCELLED", "COMPLETED"].includes(query.data.eventStatus)
+                }
                 onClick={async () => {
                   setBusy(true);
                   setError(null);
@@ -238,7 +244,9 @@ export function AgencyDelivery({
                   item={item}
                   requestId={requestId}
                   choices={query.data.engagements}
-                  locked={["CANCELLED", "COMPLETED"].includes(query.data.eventStatus)}
+                  locked={
+                    query.isFetching || ["CANCELLED", "COMPLETED"].includes(query.data.eventStatus)
+                  }
                   onSaved={async () => {
                     await query.refetch();
                   }}

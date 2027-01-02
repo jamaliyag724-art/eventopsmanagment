@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getEventLifecycle, saveEventLifecycle } from "@/lib/client-lifecycle.functions";
@@ -32,6 +32,7 @@ export function AgencyLifecycle({
   refresh: () => Promise<void>;
   select: (section: "arrangements" | "updates" | "installments") => void;
 }) {
+  const queryClient = useQueryClient();
   const q = useQuery({
     queryKey: [...workspaceQueryKeys.tenant(organizationId), userId, "event-lifecycle", requestId],
     queryFn: () => getEventLifecycle({ data: { requestId } }),
@@ -69,7 +70,15 @@ export function AgencyLifecycle({
       setAction(null);
       setNote("");
       setAck(false);
-      await refresh();
+      await Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({
+          queryKey: ["agency-service-plan", organizationId, userId, requestId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["client-publications", true, organizationId, userId, requestId],
+        }),
+      ]);
       await q.refetch();
     } catch (e) {
       setError(e);
