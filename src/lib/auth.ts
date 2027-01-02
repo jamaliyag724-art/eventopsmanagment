@@ -1,3 +1,4 @@
+import { managedModeEnabled } from "./managed-access";
 import { deliver, providerFlags } from "./notifications.server";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
@@ -167,7 +168,7 @@ function createUtsavAuth() {
       organization({
         ac: organizationAccess,
         roles: organizationRoles,
-        allowUserToCreateOrganization: true,
+        allowUserToCreateOrganization: () => !managedModeEnabled(),
       }),
       // Keep this last: Better Auth delegates cookie writes to TanStack Start.
       tanstackStartCookies(),

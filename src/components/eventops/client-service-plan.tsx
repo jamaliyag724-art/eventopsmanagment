@@ -46,8 +46,8 @@ function dateLabel(date: Date | string) {
     new Date(date),
   );
 }
-export function CustomerDelivery({ requestId, userId }: { requestId: string; userId: string }) {
-  const [open, setOpen] = useState(false);
+export function CustomerDelivery({ requestId, userId, initialOpen = false }: { requestId: string; userId: string; initialOpen?: boolean }) {
+  const [open, setOpen] = useState(initialOpen);
   const query = useQuery({
     queryKey: ["customer-service-plan", userId, requestId],
     queryFn: () => getMyServicePlan({ data: { requestId } }),

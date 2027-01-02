@@ -1,3 +1,4 @@
+import { ManagedStaff } from "./managed-staff";
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -212,6 +213,7 @@ export function AdminDashboard({ user }: { user: CurrentUserContext }) {
               ))}
             </nav>
           )}
+          {section === "Overview" && <ManagedStaff userId={user.id} />}
           <RealAdmin search={search} userId={user.id} section={section} navigate={navigate} />
         </main>
       </div>

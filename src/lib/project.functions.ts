@@ -1,3 +1,4 @@
+import { managedModeEnabled } from "./managed-access";
 import { notifyEnquiry } from "./notifications.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -51,7 +52,7 @@ export const getWorkspaceSettings = createServerFn({ method: "GET" }).handler(as
       select: { id: true, name: true, slug: true, demoPlan: true },
     }),
     db.member.findMany({
-      where: { organizationId: t.organizationId },
+      where: { organizationId: t.organizationId, ...(managedModeEnabled() ? { managedAccess: true } : {}) },
       select: {
         id: true,
         role: true,
@@ -60,7 +61,7 @@ export const getWorkspaceSettings = createServerFn({ method: "GET" }).handler(as
       take: 250,
       orderBy: { createdAt: "asc" },
     }),
-    admin
+    admin && !managedModeEnabled()
       ? db.invitation.findMany({
           where: { organizationId: t.organizationId, status: "pending" },
           select: { id: true, email: true, role: true, expiresAt: true },

@@ -1,3 +1,4 @@
+import { managedModeEnabled, managedAgencySlug } from "./managed-access";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { getAuth } from "@/lib/auth";
@@ -8,6 +9,7 @@ export type CurrentUserContext = {
   name: string;
   email: string;
   platformRole: string;
+  managedMode?: boolean;
   activeOrganizationId: string | null;
   organizationRole: string | null;
   organizations: { id: string; name: string; role: string; demoPlan: string }[];
@@ -26,7 +28,7 @@ export const getCurrentUser = createServerFn({ method: "GET" }).handler(
         platformRole: true,
         disabledAt: true,
         memberships: {
-          where: { organization: { disabledAt: null } },
+          where: { organization: { disabledAt: null, ...(managedModeEnabled() ? { slug: managedAgencySlug() } : {}) }, ...(managedModeEnabled() ? { managedAccess: true } : {}) },
           orderBy: { createdAt: "asc" },
           select: {
             role: true,
@@ -43,6 +45,7 @@ export const getCurrentUser = createServerFn({ method: "GET" }).handler(
       name: user.name,
       email: user.email,
       platformRole: user.platformRole,
+      managedMode: managedModeEnabled(),
       activeOrganizationId: active?.id ?? null,
       organizationRole: active?.role ?? null,
       organizations,

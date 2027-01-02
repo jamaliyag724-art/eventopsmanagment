@@ -53,13 +53,17 @@ export function Pagination({
     </div>
   );
 }
-export function RequestDetails({ request: r }: { request: RequestRecord }) {
+export function RequestDetails({ request: r, customerView = false }: { request: RequestRecord; customerView?: boolean }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xl font-semibold">{r.title}</h3>
-        <Status value={r.status} />
+        <Status value={customerView && r.event ? r.event.status : r.status} />
       </div>
+      {customerView && r.proposals.some(p => p.status === "APPROVED") && <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/50 p-3">
+        <div><p className="text-sm text-muted-foreground">Your budget</p><p className="text-lg font-semibold">{formatMoney(r.budgetPaise)}</p></div>
+        <div><p className="text-sm text-muted-foreground">Approved quotation</p><p className="text-lg font-semibold">{formatMoney(r.proposals.find(p => p.status === "APPROVED")!.totalPaise)}</p></div>
+      </div>}
       <dl className="grid grid-cols-2 gap-3 text-sm">
         {[
           ["Event type", r.eventType],
@@ -98,7 +102,7 @@ export function RequestDetails({ request: r }: { request: RequestRecord }) {
       )}
       {r.event && (
         <div className="rounded-lg border border-border p-3 text-sm">
-          <strong>Event workspace: </strong>
+          <strong>{customerView ? "Event status: " : "Event workspace: "}</strong>
           {r.event.name} · <Status value={r.event.status} />
           <p className="mt-1 text-muted-foreground">
             The agency is responsible for confirming and delivering services.

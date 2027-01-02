@@ -1,3 +1,4 @@
+import { enterManagedWorkspace } from "@/lib/managed-access.functions";
 import { accessOptions } from "@/lib/access.functions";
 import { readBudget, discardBudget } from "@/lib/budget-draft";
 import { signOutCurrentSession } from "@/lib/session.functions";
@@ -155,7 +156,7 @@ function CTA({
   if (data?.user && to === "/signup")
     return (
       <a className="v2-button v2-button-primary" href="/login?continue=1">
-        {hi ? "वर्कस्पेस खोलें" : "Go to workspace"} <ArrowUpRight size={17} />
+        {hi ? "मेरा खाता" : "My account"} <ArrowUpRight size={17} />
       </a>
     );
   return (
@@ -462,7 +463,7 @@ function FooterCTA({ title = "Build your event plan." }: { title?: string }) {
             <h2>{t(title ?? "")}</h2>
             <p>{t("Start with sample data. No card required.")}</p>
           </div>
-          <CTA to="/signup">{t("Get started free")}</CTA>
+          <CTA to="/signup">{t("Plan your event")}</CTA>
         </div>
       </div>
     </section>
@@ -720,7 +721,7 @@ export function PublicHome() {
               )}
             </p>
             <div className="v2-actions">
-              <CTA to="/signup">{t("Get started free")}</CTA>
+              <CTA to="/signup">{t("Plan your event")}</CTA>
               <CTA to="/features" secondary>
                 {t("Explore the platform")} <ArrowRight size={16} aria-hidden="true" />
               </CTA>
@@ -812,7 +813,7 @@ function FeaturesPage() {
           "Plan, organize, deliver and review events using connected operational records.",
         )}
       >
-        <CTA to="/signup">{t("Try the workspace")}</CTA>
+        <CTA to="/signup">{t("Plan your event")}</CTA>
       </PageIntro>
       <ModuleTour view={view} choose={choose} />{" "}
       <section className="v2-section v2-section-tint">
@@ -923,7 +924,7 @@ export function SolutionsPage({
           "Choose an event below to see which tools your team can use, from venue booking to expense tracking.",
         )}
       >
-        <CTA to="/signup">{t("Try the workspace")}</CTA>
+        <CTA to="/signup">{t("Plan your event")}</CTA>
       </PageIntro>
       <section className="v2-section">
         <div className="v2-container">
@@ -1127,7 +1128,7 @@ export function PricingPage() {
             </li>
           </ul>
           <p>{hi ? "निजी फ़ाइलें अपलोड न करें।" : "Keep confidential files out of early access."}</p>
-          <CTA to="/signup">{t("Get started free")}</CTA>
+          <CTA to="/signup">{t("Plan your event")}</CTA>
         </article>
         <div>
           <Eyebrow>{hi ? "भविष्य की योजनाएँ" : "Planned subscriptions"}</Eyebrow>
@@ -1405,6 +1406,13 @@ export function ContactPage() {
 async function enterWorkspace() {
   const account = await getCurrentUser();
   if (!account) throw new Error("Unavailable");
+  if (account.managedMode) {
+    if (account.platformRole === "PLATFORM_ADMIN") { location.replace("/admin"); return; }
+    if (!account.organizations.length) { location.replace("/client"); return; }
+    await enterManagedWorkspace();
+    location.replace("/app");
+    return;
+  }
   if (account.platformRole === "PLATFORM_ADMIN" && !account.activeOrganizationId) {
     location.replace("/admin");
     return;
@@ -1450,7 +1458,7 @@ function AccountLinks({ footer = false }: { footer?: boolean }) {
     <>
       {!data.session?.activeOrganizationId && <a className={footer ? "" : "v2-login-link"} href="/client">{hi ? "मेरे इवेंट" : "My event requests"}</a>}
       <a className={footer ? "" : "v2-button v2-button-primary"} href="/login?continue=1">
-        {hi ? "वर्कस्पेस खोलें" : "Go to workspace"}
+        {hi ? "मेरा खाता" : "My account"}
       </a>
       <SignOut />
     </>
@@ -1460,7 +1468,7 @@ function AccountLinks({ footer = false }: { footer?: boolean }) {
         {t("Sign in")}
       </Link>
       <Link className={footer ? "" : "v2-button v2-button-primary"} to="/signup">
-        {footer ? t("Create a workspace") : t("Get started")}
+        {footer ? t("Request an event") : t("Plan your event")}
       </Link>
     </>
   );
@@ -1486,7 +1494,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
 
     accessOptions()
       .then(setFlags)
-      .catch(() => setFlags({ google: false, mail: false, verify: false }));
+      .catch(() => setFlags({ google: false, mail: false, verify: false, managedMode: false }));
   }, []);
   const mode = signup ? "signup" : params?.get("mode"),
     reset = mode === "reset",
@@ -1707,7 +1715,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
                     {signup && (
                       <>
                         {" "}
-                        · <a href="/login?continue=1">{l("Go to workspace", "वर्कस्पेस खोलें")}</a>
+                        · <a href="/login?continue=1">{l("Continue to account", "अपने खाते में जाएँ")}</a>
                       </>
                     )}
                   </p>
@@ -1818,7 +1826,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
                               ? t("Create workspace")
                               : t("Create an account")
                             : signed
-                              ? l("Go to workspace", "वर्कस्पेस खोलें")
+                              ? l("Continue to account", "अपने खाते में जाएँ")
                               : t("Sign in")}
                     <ArrowRight size={16} />
                   </button>

@@ -22,6 +22,7 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   EVENT_CREATED: "Event workspace created",
   SERVICE_PLAN_READY: "Service plan initialized",
   SERVICE_UPDATED: "Service progress updated",
+  REPORT_PUBLISHED: "New shared report or document",
 };
 export const activityLabel = (kind: string) => ACTIVITY_LABELS[kind] ?? "Event update";
 export type CommunicationSide = "CUSTOMER" | "AGENCY";

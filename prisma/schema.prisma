@@ -184,6 +184,7 @@ model Member {
   organizationId String
   userId         String
   role           String
+  managedAccess  Boolean      @default(false)
   createdAt      DateTime     @default(now())
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -569,6 +570,7 @@ model Document {
   // Optional event links are validated against organizationId in server functions.
   event        Event?       @relation(fields: [eventId, organizationId], references: [id, organizationId], onDelete: Restrict)
   uploadedBy   User         @relation("DocumentUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  publications ClientPublication[]
 
   @@index([organizationId, createdAt])
   @@index([organizationId, eventId])
@@ -695,6 +697,7 @@ model ClientRequest {
   proposals    ClientProposal[]
   servicePlan  ClientService[]
   activities   ClientActivity[]
+  publications ClientPublication[]
 
   @@unique([id, organizationId])
   @@unique([eventId, organizationId])
@@ -782,6 +785,7 @@ enum ClientActivityKind {
   EVENT_CREATED
   SERVICE_PLAN_READY
   SERVICE_UPDATED
+  REPORT_PUBLISHED
 }
 model ClientActivity {
   id             String             @id @default(cuid())
@@ -811,4 +815,21 @@ model ClientActivityRead {
   @@id([activityId, userId])
   @@index([userId])
   @@map("client_activity_read")
+}
+
+// Explicitly published customer-facing notes/reports or event documents.
+model ClientPublication {
+  id             String   @id @default(cuid())
+  requestId      String
+  organizationId String
+  title          String
+  body           String?
+  documentId     String?
+  createdAt      DateTime @default(now())
+  request        ClientRequest @relation(fields: [requestId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  document       Document? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, createdAt])
+  @@index([documentId])
+  @@map("client_publication")
 }

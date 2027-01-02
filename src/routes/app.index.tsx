@@ -6,6 +6,11 @@ export const Route = createFileRoute("/app/")({
   beforeLoad: async () => {
     const user = await getCurrentUser();
     if (!user) throw redirect({ to: "/login" });
+    if (user.managedMode && !user.activeOrganizationId) {
+      if (user.platformRole === "PLATFORM_ADMIN") throw redirect({ to: "/admin" });
+      if (user.organizations.length) throw redirect({ href: "/login?continue=1" });
+      throw redirect({ to: "/client", search: { agency: "" } });
+    }
     if (!user.activeOrganizationId) throw redirect({ to: "/signup" });
     return { currentUser: user };
   },

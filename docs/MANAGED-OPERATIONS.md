@@ -1,0 +1,37 @@
+# V6.3 — UTSAV managed event operations
+
+One operational organization is selected by the server-side UTSAV_MANAGED_AGENCY_SLUG.
+With UTSAV_MANAGED_MODE=true, public signup goes to the customer portal. Only members
+explicitly approved by a platform administrator for that organization can access /app
+or any tenant server function. Legacy memberships alone are not authorization.
+All Better Auth organization endpoints are disabled in managed mode (including create,
+set-active, invitation acceptance, and role changes). Session activation is handled
+by a verified server function which selects only the approved organization. Staff
+approval and revocation are audit-logged; platform administration is a separate role.
+Old organizations, memberships, and data remain in the database.
+
+## Rollout (do in order)
+
+1. Apply the additive Prisma migration before deploying this version.
+2. Configure UTSAV_MANAGED_AGENCY_SLUG to the existing intake-enabled UTSAV slug.
+   Do not create or move an organization. Keep UTSAV_MANAGED_MODE=false initially.
+3. Deploy, sign in to /admin and open Event Management Console. Approve the actual
+   UTSAV team account(s) only, including the administrator if also acting as an
+   event operator. Admin or manager is required to manage client requests.
+4. Enable UTSAV_MANAGED_MODE=true; retain the V6, V6.1, and V6.2 flags. Redeploy.
+5. Test distinct customer and staff accounts; direct org API calls and /app access
+   must fail for an unapproved customer even with a legacy owner membership.
+   Verify the existing client request, chat, service progress and publication.
+6. Staff sign in at /login; platform administrators use /admin and open event
+   management when also approved. Customer sign-up at /signup automatically routes
+   to /client. To recover from an incorrectly configured slug, fix the environment
+   value in Vercel; don't enable unrestricted workspace creation as a workaround.
+
+## Publishing
+
+An operator can manually publish customer-facing text and/or an explicitly selected
+file uploaded to the converted event. The customer sees only published items and
+may download a file through an ownership-checked server function. Existing private
+documents are not automatically shared. Withdrawal stops future access but cannot
+recall downloaded copies. This is a manual publish workflow, not automatic financial
+report generation or payment processing. No email or WhatsApp delivery is added.
