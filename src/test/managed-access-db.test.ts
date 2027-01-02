@@ -5,7 +5,11 @@ vi.mock("@tanstack/react-start/server", () => ({ getRequestHeaders: () => new He
 vi.mock("@/lib/auth", () => ({ getAuth: () => ({ api: { getSession: auth.current } }) }));
 import { getPrisma } from "@/lib/db";
 import { requireTenantContext } from "@/lib/tenant-context";
-import { activateManagedWorkspace, changeManagedStaff } from "@/lib/managed-access.server";
+import {
+  activateManagedWorkspace,
+  changeManagedStaff,
+  readManagedStaff,
+} from "@/lib/managed-access.server";
 import {
   readPublications,
   publishReport,
@@ -45,7 +49,8 @@ function signIn(id: string, activeOrganizationId: string | null) {
 describe.skipIf(!local)("managed operations on isolated postgres", () => {
   beforeAll(async () => {
     vi.stubEnv("DATABASE_URL", url);
-    vi.stubEnv("UTSAV_MANAGED_MODE", "true");
+    // Reproduce the old production configuration from the customer screenshot.
+    vi.stubEnv("UTSAV_MANAGED_MODE", "false");
     vi.stubEnv("UTSAV_MANAGED_AGENCY_SLUG", org);
     vi.stubEnv("UTSAV_ENABLE_CLIENT_WORKFLOW", "true");
     vi.stubEnv("UTSAV_ENABLE_CLIENT_COMMUNICATION", "true");
@@ -124,6 +129,19 @@ describe.skipIf(!local)("managed operations on isolated postgres", () => {
     ).toBeNull();
     signIn(admin, org);
     await changeManagedStaff({ userId: staff, approved: true, role: "manager" });
+  });
+  it("requires explicit administrator approval, independently of search filters", async () => {
+    signIn(admin, org);
+    expect((await readManagedStaff({ search: "no-such-account", page: 0 })).ownApproved).toBe(
+      false,
+    );
+    await expect(activateManagedWorkspace()).rejects.toThrow("staff approval");
+    await changeManagedStaff({ userId: admin, approved: true, role: "admin" });
+    expect((await readManagedStaff({ search: "no-such-account", page: 0 })).ownApproved).toBe(true);
+    await activateManagedWorkspace();
+    expect((await requireTenantContext()).role).toBe("admin");
+    await changeManagedStaff({ userId: admin, approved: false, role: "admin" });
+    await expect(activateManagedWorkspace()).rejects.toThrow("staff approval");
   });
   it("routes public intake to UTSAV and only publishes deliberately shared event files/reports", async () => {
     const input = requestSchema.parse({
