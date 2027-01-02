@@ -150,7 +150,7 @@ export async function readDemoCheckout(
 ) {
   return getPrisma().$transaction(async (tx) => {
     const r = await scoped(tx, customer, input.requestId);
-    if (!r.flags.demo) throw new Error("Demo checkout is not enabled.");
+    if (!r.flags.demo) throw new Error("Practice checkout is not enabled.");
     return {
       title: r.title,
       item: await item(tx, r, input.installmentId),
@@ -164,11 +164,11 @@ export async function simulatePayment(
 ) {
   return serial(async (tx) => {
     const r = await scoped(tx, customer, input.requestId);
-    if (!r.flags.demo) throw new Error("Demo checkout is not enabled.");
+    if (!r.flags.demo) throw new Error("Practice checkout is not enabled.");
     const row = await item(tx, r, input.installmentId);
     if (row.demoPaidAt) return { title: r.title, item: row }; // Idempotent retry.
     if (r.event.status === "CANCELLED" || row.verifiedPaidAt)
-      throw new Error("Demo payment unavailable for this installment.");
+      throw new Error("Practice checkout unavailable for this installment.");
     const changed = await tx.clientPaymentInstallment.updateMany({
       where: { ...where(r), id: row.id, demoPaidAt: null, verifiedPaidAt: null },
       data: { demoPaidAt: new Date() },

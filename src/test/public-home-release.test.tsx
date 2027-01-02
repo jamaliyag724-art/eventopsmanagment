@@ -32,7 +32,7 @@ describe("Public homepage release", () => {
     expect(within(carousel).getByRole("img")).toHaveAttribute("src", "/utsav-conference.webp");
   });
 
-  it("provides keyboard navigation and visible demo expectations", () => {
+  it("provides keyboard navigation and visible confirmation expectations", () => {
     render(<PublicHome />);
     expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute(
       "href",
@@ -45,6 +45,6 @@ describe("Public homepage release", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("navigation", { name: "Mobile navigation" })).not.toBeInTheDocument();
     expect(open).toHaveFocus();
-    expect(screen.getByText("Does early access cost anything?")).toBeInTheDocument();
+    expect(screen.getByText("Do I have to pay to submit a request?")).toBeInTheDocument();
   });
 });

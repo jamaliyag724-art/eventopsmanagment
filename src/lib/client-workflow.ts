@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requestStages } from "./client-journey";
 
 export const SERVICE_OPTIONS = [
   "Venue",
@@ -56,6 +57,11 @@ export const requestSchema = z
     message: "Select each service once.",
   });
 export const pageSchema = z.object({ page: z.number().int().min(0).max(10000).default(0) });
+export const agencyListSchema = pageSchema.extend({
+  requestId: id.optional(),
+  search: z.string().trim().max(150).default(""),
+  stage: z.enum(requestStages).default("ALL"),
+});
 export const requestIdSchema = z.object({ requestId: id });
 export const reviewSchema = requestIdSchema
   .extend({ action: z.enum(["review", "decline"]), note: optionalText(1000) })

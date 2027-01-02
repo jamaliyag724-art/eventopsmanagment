@@ -12,6 +12,13 @@ export const Route = createFileRoute("/app/")({
       throw redirect({ to: "/client", search: { agency: "" } });
     }
     if (!user.activeOrganizationId) throw redirect({ to: "/signup" });
+    if (
+      user.managedMode &&
+      (user.organizationRole || "")
+        .split(",")
+        .some((r) => ["owner", "admin", "manager"].includes(r.trim()))
+    )
+      throw redirect({ to: "/app/$module", params: { module: "clients" } });
     return { currentUser: user };
   },
   head: () => ({

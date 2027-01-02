@@ -74,6 +74,14 @@ describe.skipIf(!local)("managed event workflow against real PostgreSQL", () => 
     expect((await customerList(customer, 0, slug)).items.map((x) => x.id)).toEqual([r.id]);
     expect((await customerList(stranger, 0, slug)).items).toEqual([]);
     expect((await agencyList(b, 0)).items).toEqual([]);
+    expect((await agencyList(a, 0, "ahmedabad", "SUBMITTED")).items.map((x) => x.id)).toEqual([
+      r.id,
+    ]);
+    expect((await agencyList(a, 0, "test wedding", "APPROVED")).count).toBe(0);
+    expect((await agencyList(b, 0, "test wedding", "SUBMITTED")).count).toBe(0);
+    expect((await agencyList(a, 0, "missing", "ALL")).count).toBe(0);
+    expect((await agencyList(a, 0, "", "ALL", r.id)).items.map((x) => x.id)).toEqual([r.id]);
+    expect((await agencyList(b, 0, "", "ALL", r.id)).count).toBe(0);
     expect(await getPrisma().member.count({ where: { userId: customer } })).toBe(0);
     await expect(reviewRequest(b, { requestId: r.id, action: "review", note: "" })).rejects.toThrow(
       "not found",

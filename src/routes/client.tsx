@@ -9,7 +9,13 @@ export const Route = createFileRoute("/client")({
   validateSearch: (search: Record<string, unknown>) => {
     const parsed = agencySlug.safeParse(search["agency"]);
     const demo = checkoutTarget(search);
-    return { ...(demo ? { demoRequest: demo.requestId, demoInstallment: demo.installmentId } : {}), agency: parsed.success ? parsed.data : "", ...(search["signup"] === "1" || search["signup"] === 1 || search["signup"] === true ? { signup: true } : {}) };
+    return {
+      ...(demo ? { checkoutRequest: demo.requestId, checkoutInstallment: demo.installmentId } : {}),
+      agency: parsed.success ? parsed.data : "",
+      ...(search["signup"] === "1" || search["signup"] === 1 || search["signup"] === true
+        ? { signup: true }
+        : {}),
+    };
   },
   loaderDeps: ({ search }) => ({ agency: search.agency }),
   loader: async () => {
@@ -33,7 +39,8 @@ export const Route = createFileRoute("/client")({
   component: CustomerRoute,
 });
 function CustomerRoute() {
-  const { user, enabled, serviceTracking, communication, managedMode, payments } = Route.useLoaderData();
+  const { user, enabled, serviceTracking, communication, managedMode, payments } =
+    Route.useLoaderData();
   const search = Route.useSearch();
   const { agency, signup } = search;
   return (

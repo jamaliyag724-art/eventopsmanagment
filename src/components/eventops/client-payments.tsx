@@ -32,15 +32,17 @@ const receiptEscape = (value: string) =>
 export function receiptHtml(title: string, item: Item, demo: boolean) {
   const time = demo ? item.demoPaidAt : item.verifiedPaidAt;
   if (!time) throw new Error("Receipt not available.");
-  const heading = demo ? "DEMO RECEIPT — NO MONEY TRANSFERRED" : "Manual payment acknowledgment";
-  const reference = (demo ? "DEMO-" : "ACK-") + item.id;
+  const heading = demo
+    ? "SIMULATED RECEIPT — NO MONEY TRANSFERRED"
+    : "Manual payment acknowledgment";
+  const reference = (demo ? "SIM-" : "ACK-") + item.id;
   const note = demo
     ? "SIMULATED TRANSACTION. Not proof of payment, not an invoice, not valid for any financial or booking purpose."
     : "Payment recorded by UTSAV staff following manual verification. This acknowledgment is not a tax invoice or independent bank confirmation.";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading}</title><style>
     body{margin:0;background:#f7f2e8;color:#30271e;font:16px system-ui,sans-serif}main{max-width:650px;margin:40px auto;background:white;border:1px solid #d8ccb8;border-radius:14px;padding:32px}h1{font-size:24px;color:#792e24}h2{font-size:32px}dt{color:#685b4e;font-size:13px}dd{margin:4px 0 18px;overflow-wrap:anywhere}.notice{border:2px solid #792e24;background:#fff7eb;color:#792e24;padding:14px;font-weight:700}button{background:#792e24;color:white;border:0;padding:12px;border-radius:6px;cursor:pointer}@media print{body{background:white}main{margin:0;max-width:none;border:0}button{display:none}}
     </style></head><body><main><p>उत्सव · UTSAV</p><h1>${heading}</h1><p class="notice">${note}</p><h2>${formatMoney(item.amountPaise)}</h2><dl>
-    <dt>Event</dt><dd>${receiptEscape(title)}</dd><dt>Installment</dt><dd>${receiptEscape(item.label)}</dd><dt>Reference</dt><dd>${receiptEscape(reference)}</dd><dt>Recorded on (IST)</dt><dd>${receiptEscape(formatDate(time))}</dd><dt>Method</dt><dd>${demo ? "Demo QR checkout" : receiptEscape(item.verifiedMethod || "Manual")}</dd></dl><button onclick="window.print()">Print / Save as PDF</button></main></body></html>`;
+    <dt>Event</dt><dd>${receiptEscape(title)}</dd><dt>Installment</dt><dd>${receiptEscape(item.label)}</dd><dt>Reference</dt><dd>${receiptEscape(reference)}</dd><dt>Recorded on (IST)</dt><dd>${receiptEscape(formatDate(time))}</dd><dt>Method</dt><dd>${demo ? "Practice QR checkout" : receiptEscape(item.verifiedMethod || "Manual")}</dd></dl><button onclick="window.print()">Print / Save as PDF</button></main></body></html>`;
 }
 function downloadReceipt(title: string, item: Item, demo: boolean) {
   const url = URL.createObjectURL(
@@ -48,19 +50,24 @@ function downloadReceipt(title: string, item: Item, demo: boolean) {
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = (demo ? "UTSAV-DEMO-" : "UTSAV-ACK-") + item.id + ".html";
+  a.download = (demo ? "UTSAV-SIMULATION-" : "UTSAV-ACK-") + item.id + ".html";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function checkoutPath(requestId: string, installmentId: string) {
   return (
     "/client?" +
-    new URLSearchParams({ demoRequest: requestId, demoInstallment: installmentId }).toString()
+    new URLSearchParams({
+      checkoutRequest: requestId,
+      checkoutInstallment: installmentId,
+    }).toString()
   );
 }
 export function checkoutTarget(search: Record<string, unknown>): InstallmentInput | undefined {
   const valid = (v: unknown): v is string =>
     typeof v === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(v);
+  if (valid(search["checkoutRequest"]) && valid(search["checkoutInstallment"]))
+    return { requestId: search["checkoutRequest"], installmentId: search["checkoutInstallment"] };
   if (valid(search["demoRequest"]) && valid(search["demoInstallment"]))
     return { requestId: search["demoRequest"], installmentId: search["demoInstallment"] };
   return undefined;
@@ -69,7 +76,7 @@ function ReceiptButton({ title, item, demo }: { title: string; item: Item; demo:
   return (
     <Button size="sm" variant="outline" onClick={() => downloadReceipt(title, item, demo)}>
       <Download size={15} aria-hidden="true" />{" "}
-      {demo ? "Download demo receipt" : "Download acknowledgment"}
+      {demo ? "Download receipt (simulation)" : "Download acknowledgment"}
     </Button>
   );
 }
@@ -104,18 +111,18 @@ function QrCheckout({ requestId, item }: { requestId: string; item: Item }) {
   return (
     <div className="space-y-2">
       <Button variant="outline" size="sm" onClick={show} disabled={busy}>
-        <QrCode size={16} aria-hidden="true" /> {qr ? "Hide demo QR" : "Show demo QR"}
+        <QrCode size={16} aria-hidden="true" /> {qr ? "Hide checkout QR" : "Show checkout QR"}
       </Button>
       <ErrorNotice error={error} />
       {qr && (
         <div className="rounded-lg border border-border bg-background p-4 text-center space-y-3">
-          <p className="text-sm font-bold text-primary">DEMO · NO MONEY TRANSFER</p>
+          <p className="text-sm font-bold text-primary">PRACTICE CHECKOUT · NO MONEY TRANSFER</p>
           <img
             src={qr}
             width={260}
             height={260}
             className="mx-auto max-w-full rounded-md bg-white"
-            alt="Demo checkout QR code. Scan with your phone camera."
+            alt="Practice checkout QR code. Scan with your phone camera."
           />
           <p className="text-sm text-muted-foreground">
             Scan with your phone camera, sign in to the same customer account, and confirm the
@@ -125,7 +132,7 @@ function QrCheckout({ requestId, item }: { requestId: string; item: Item }) {
             href={path}
             className="inline-block font-semibold text-primary underline underline-offset-4"
           >
-            Open demo checkout on this device
+            Open checkout on this device
           </a>
         </div>
       )}
@@ -165,10 +172,10 @@ export function DemoCheckout({ target, userId }: { target: InstallmentInput; use
   return (
     <section className={panelClass + " mx-auto max-w-xl space-y-5"}>
       <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950">
-        <p className="font-semibold">Demo checkout · No real money collected</p>
+        <p className="font-semibold">Practice checkout · No real money collected</p>
         <p className="mt-1 text-sm">
-          This is an interactive simulation. Do not enter bank, UPI or card details. A demo receipt
-          is not proof of payment.
+          This is an interactive simulation. Do not enter bank, UPI or card details. A simulated
+          receipt is not proof of payment.
         </p>
       </div>
       {query.isPending && <p role="status">Loading your installment…</p>}
@@ -203,10 +210,10 @@ export function DemoCheckout({ target, userId }: { target: InstallmentInput; use
                   checked={acknowledged}
                   onChange={(e) => setAcknowledged(e.target.checked)}
                 />{" "}
-                I understand this is a demo, not a real payment.
+                I understand this is a simulation, not a real payment.
               </label>
               <Button className="w-full" disabled={!acknowledged || busy} onClick={confirm}>
-                {busy ? "Processing simulation…" : "Simulate payment"}
+                {busy ? "Processing simulation…" : "Complete checkout simulation"}
               </Button>
             </>
           )}
@@ -331,7 +338,7 @@ function ScheduleEditor({
       </p>
       <ErrorNotice error={error} />
       <Button type="submit" disabled={busy || sum !== quotePaise}>
-        Publish payment schedule
+        Publish installment schedule
       </Button>
     </form>
   );
@@ -374,7 +381,7 @@ function VerifyForm({
           onChange={(e) => setChecked(e.target.checked)}
           className="mt-1"
         />{" "}
-        I independently verified receipt of the full installment amount. Demo payments do not count.
+        I independently verified receipt of the full installment amount. Simulations do not count.
       </label>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" disabled={busy || !checked}>
@@ -445,7 +452,7 @@ export function EventPayments({
   if (query.isPending)
     return (
       <p role="status" className="text-sm">
-        Loading event payments…
+        Loading installments…
       </p>
     );
   if (query.isError || !query.data) return <ErrorNotice error={query.error} />;
@@ -454,9 +461,9 @@ export function EventPayments({
   return (
     <section className="rounded-xl border border-border bg-background p-4 space-y-4">
       <div className="flex items-center flex-wrap justify-between gap-2">
-        <h3 className="font-semibold text-lg">Booking & payments</h3>
+        <h3 className="font-semibold text-lg">Booking installments</h3>
         <Button variant="outline" size="sm" onClick={() => query.refetch()}>
-          Refresh payments
+          Refresh installments
         </Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -473,10 +480,10 @@ export function EventPayments({
       </div>
       {p.flags.demo && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-          <strong>Demo payment mode · {formatMoney(p.totals.simulated)} simulated</strong>
+          <strong>Practice checkout · {formatMoney(p.totals.simulated)} simulated</strong>
           <p className="mt-1">
-            No real money is collected. Demo results do not change the actual balance or booking
-            status.
+            No real money is collected. Simulation results do not change the actual balance or
+            booking status.
           </p>
         </div>
       )}
@@ -492,7 +499,7 @@ export function EventPayments({
           />
         ) : (
           <p className="text-sm text-muted-foreground">
-            A payment schedule has not been published.
+            An installment schedule has not been published.
           </p>
         )
       ) : (
@@ -515,7 +522,7 @@ export function EventPayments({
               {p.flags.demo &&
                 (row.demoPaidAt ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm text-amber-800 font-medium">Demo completed</span>
+                    <span className="text-sm text-amber-800 font-medium">Simulation completed</span>
                     <ReceiptButton title={p.title} item={row} demo={true} />
                   </div>
                 ) : (

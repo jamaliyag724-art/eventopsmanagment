@@ -600,10 +600,10 @@ export function Budget() {
                   setError(true);
                   return;
                 }
-                location.assign(data?.user ? "/login?continue=1" : "/signup");
+                location.assign(data?.user ? "/client" : "/client?signup=1");
               }}
             >
-              {hi ? "इस बजट से आयोजन बनाएँ" : "Create event with this budget"}
+              {hi ? "इस बजट से कोटेशन माँगें" : "Request a quotation with this budget"}
             </button>
             <button
               className="v2-button v2-button-quiet"
@@ -632,12 +632,12 @@ export function Budget() {
             <p role="alert">
               {hi
                 ? "बजट और अतिथि संख्या जाँचें। ब्राउज़र स्टोरेज चालू रखें।"
-                : "Enter a positive budget and guest count. Allow browser storage to continue."}
+                : "Enter a budget from ₹1 to ₹1 crore and 1–1,00,000 guests. Allow browser storage to continue."}
             </p>
           )}
           <small className="v5-draft-note">
             {hi
-              ? "ड्राफ़्ट इसी टैब में 30 मिनट के लिए उपलब्ध है। सेव करने से पहले जाँचें।"
+              ? "ड्राफ़्ट इसी टैब में 30 मिनट के लिए उपलब्ध है। भेजने से पहले जाँचें।"
               : "Review before saving. Your draft stays available in this tab for 30 minutes."}
           </small>
         </div>

@@ -70,7 +70,7 @@ it("requires explicit simulation, rejects amount and arbitrary status overrides,
 });
 it("uses a same-origin checkout path, not a UPI transfer QR, and generates a scannable QR image", async () => {
   const path = checkoutPath(target.requestId, target.installmentId);
-  expect(path).toBe("/client?demoRequest=request-1&demoInstallment=installment-1");
+  expect(path).toBe("/client?checkoutRequest=request-1&checkoutInstallment=installment-1");
   expect(checkoutTarget(Object.fromEntries(new URLSearchParams(path.split("?")[1])))).toEqual(
     target,
   );
@@ -84,7 +84,7 @@ it("uses a same-origin checkout path, not a UPI transfer QR, and generates a sca
 it("watermarks demo receipts and escapes event information", () => {
   expect(() => receiptHtml("Event", item, true)).toThrow("not available");
   const html = receiptHtml("<script>alert(1)</script>", { ...item, demoPaidAt: new Date() }, true);
-  expect(html).toContain("DEMO RECEIPT — NO MONEY TRANSFERRED");
+  expect(html).toContain("SIMULATED RECEIPT — NO MONEY TRANSFERRED");
   expect(html).toContain("Not proof of payment");
   expect(html).not.toContain("<script>alert(1)</script>");
   expect(html).toContain("&lt;script&gt;");
@@ -106,13 +106,13 @@ it("requires explicit acknowledgment before confirming, then displays demo recei
       <DemoCheckout target={target} userId="customer" />
     </QueryClientProvider>,
   );
-  const button = await screen.findByRole("button", { name: "Simulate payment" });
+  const button = await screen.findByRole("button", { name: "Complete checkout simulation" });
   expect(button).toBeDisabled();
   fireEvent.click(screen.getByRole("checkbox"));
   expect(button).toBeEnabled();
   fireEvent.click(button);
   expect(await screen.findByText("Simulation completed")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Download demo receipt" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Download receipt (simulation)" })).toBeVisible();
   await waitFor(() => expect(mocks.confirm).toHaveBeenCalledOnce());
   expect(mocks.confirm).toHaveBeenCalledWith({ data: { ...target, acknowledgeSimulation: true } });
   client.clear();

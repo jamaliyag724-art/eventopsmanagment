@@ -170,10 +170,7 @@ export function ClientInbox({ scope }: { scope: Scope }) {
                         {time(item.createdAt)}
                       </span>
                     </div>
-                    <p className="break-words text-sm font-medium">
-                      {item.request.title}
-                      {scope.side === "CUSTOMER" ? " · " + item.request.organization.name : ""}
-                    </p>
+                    <p className="break-words text-sm font-medium">{item.request.title}</p>
                     {item.detail && (
                       <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
                         {preview(item.detail)}
@@ -340,7 +337,7 @@ export function ClientConversation({
           {query.data && (
             <>
               <p className="text-sm font-medium break-words">
-                {query.data.title} · {query.data.agency}
+                {query.data.title}
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button

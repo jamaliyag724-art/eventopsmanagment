@@ -1,34 +1,37 @@
 export const SITE_ORIGIN = "https://utsav-alpha-one.vercel.app";
 export const PUBLIC_PAGES = {
   "/": [
-    "Utsav | Event Management & Planning Workspace",
-    "Plan events, manage tasks, vendors, teams, budgets and day-of operations in one connected event management workspace.",
+    "Utsav | Event Planning & Coordination in India",
+    "Share your event requirements and budget, review a personalised quotation, and follow arrangements in your private Utsav account.",
   ],
   "/features": [
-    "Event Management Software Features | Utsav",
-    "Explore event planning, tasks, vendor coordination, finance, workforce, venues, documents and reporting in Utsav.",
+    "How Event Planning Works | Utsav",
+    "Learn how Utsav reviews your event brief, prepares a quotation, coordinates agreed services and shares updates.",
   ],
   "/solutions": [
     "Event Operations for Conferences, Weddings & Festivals | Utsav",
-    "Organize conferences, exhibitions, weddings and cultural events with shared plans, responsibilities and budgets.",
+    "Explore arrangements for weddings, conferences, festivals, exhibitions and private gatherings.",
   ],
   "/pricing": [
-    "Free Early Access & Planned Subscriptions | Utsav",
-    "Explore Utsav for free with sample events. Join the waitlist for future Team or Studio subscriptions. No card needed.",
+    "Event Cost Estimate & Personalised Quotation | Utsav",
+    "Estimate your event budget in rupees and request a personalised quotation based on your requirements.",
   ],
   "/about": [
     "About Utsav | From Vision to Celebration",
-    "Meet Utsav, an event workspace built in India, connecting planning, people and execution.",
+    "Meet Utsav, an event planning and coordination service built in India.",
   ],
   "/contact": [
     "Contact Utsav | Event Operations Enquiries",
-    "Send a project enquiry about event management workflows using the Utsav contact form.",
+    "Contact Utsav about an event, quotation, account or partnership.",
   ],
   "/privacy": [
     "Privacy Information | Utsav",
-    "Privacy information for the Utsav early access service.",
+    "Privacy information for Utsav event planning and customer accounts.",
   ],
-  "/terms": ["Early Access Terms | Utsav", "Usage information for the Utsav early access service."],
+  "/terms": [
+    "Service & Account Terms | Utsav",
+    "Usage information for Utsav event requests, quotations and accounts.",
+  ],
   "/cookies": [
     "Cookie Information | Utsav",
     "Information about authentication cookies and optional aggregate traffic counts.",

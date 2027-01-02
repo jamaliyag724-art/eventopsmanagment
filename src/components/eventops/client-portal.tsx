@@ -3,7 +3,27 @@ import type { InstallmentInput } from "@/lib/client-payments";
 import { ClientPublications } from "./client-publications";
 import { ClientInbox, ClientConversation, communicationKey } from "./client-communication";
 import { CustomerDelivery } from "./client-service-plan";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  ClipboardCheck,
+  MessageSquare,
+  Wallet,
+  Plus,
+  CheckCircle2,
+} from "lucide-react";
+import { readBudget, discardBudget, budgetNotes } from "@/lib/budget-draft";
+import { journey } from "@/lib/client-journey";
+import {
+  DetailNav,
+  DetailPane,
+  EventSummaryCard,
+  JourneyProgress,
+  JourneyStatus,
+  type DetailSection,
+} from "./client-journey";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
@@ -80,6 +100,7 @@ export function ClientPortal({
                 onClick={async () => {
                   try {
                     await signOutCurrentSession();
+                    discardBudget();
                     location.replace(location.pathname + location.search);
                   } catch (e) {
                     setError(e);
@@ -96,10 +117,12 @@ export function ClientPortal({
         <header>
           <p className="text-sm font-semibold text-primary">UTSAV · CUSTOMER PORTAL</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">
-            {managedMode ? "Your UTSAV events" : "Plan your event with an agency"}
+            {managedMode ? "Your events" : "Plan your event with an agency"}
           </h1>
           <p className="mt-2 max-w-2xl text-base text-muted-foreground">
-            {managedMode ? "Submit your requirements, review the quotation and follow progress. UTSAV handles the arrangements." : "Share your date, location, budget and service requirements. Review the agency’s proposal and follow the event once it is accepted."}
+            {managedMode
+              ? "Plan a gathering, review your quotation and stay connected as Utsav coordinates the arrangements."
+              : "Share your date, location, budget and service requirements. Review the agency’s proposal and follow the event once it is accepted."}
           </p>
         </header>
         <ErrorNotice error={error} />
@@ -112,7 +135,11 @@ export function ClientPortal({
             </Link>
           </section>
         ) : user && demoTarget && payments.demo ? (
-          <DemoCheckout key={user.id + demoTarget.installmentId} userId={user.id} target={demoTarget} />
+          <DemoCheckout
+            key={user.id + demoTarget.installmentId}
+            userId={user.id}
+            target={demoTarget}
+          />
         ) : user ? (
           <CustomerRequests
             key={user.id + ":" + agency}
@@ -124,7 +151,11 @@ export function ClientPortal({
             payments={payments}
           />
         ) : (
-          <CustomerAccess agency={agency} initialSignup={initialSignup} {...(payments.demo && demoTarget ? { demoTarget } : {})} />
+          <CustomerAccess
+            agency={agency}
+            initialSignup={initialSignup}
+            {...(payments.demo && demoTarget ? { demoTarget } : {})}
+          />
         )}
       </div>
       <footer className="mx-auto max-w-6xl px-5 pb-8 text-sm text-muted-foreground">
@@ -139,7 +170,15 @@ export function ClientPortal({
     </main>
   );
 }
-function CustomerAccess({ agency, initialSignup = false, demoTarget }: { agency: string; initialSignup?: boolean; demoTarget?: InstallmentInput }) {
+function CustomerAccess({
+  agency,
+  initialSignup = false,
+  demoTarget,
+}: {
+  agency: string;
+  initialSignup?: boolean;
+  demoTarget?: InstallmentInput;
+}) {
   const [signup, setSignup] = useState(initialSignup);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -150,7 +189,10 @@ function CustomerAccess({ agency, initialSignup = false, demoTarget }: { agency:
     retry: false,
   });
   const callback = () =>
-    location.origin + (demoTarget ? checkoutPath(demoTarget.requestId, demoTarget.installmentId) : "/client" + (agency ? "?agency=" + encodeURIComponent(agency) : ""));
+    location.origin +
+    (demoTarget
+      ? checkoutPath(demoTarget.requestId, demoTarget.installmentId)
+      : "/client" + (agency ? "?agency=" + encodeURIComponent(agency) : ""));
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -199,8 +241,7 @@ function CustomerAccess({ agency, initialSignup = false, demoTarget }: { agency:
           {signup ? "Create customer account" : "Sign in to your customer account"}
         </h2>
         <p className="text-sm text-muted-foreground">
-          No agency workspace is required. Your requests are private to you and the agency you
-          select.
+          Your account gives you private access to your event requests, quotations and updates.
         </p>
         <form className="space-y-3" onSubmit={submit}>
           {signup && (
@@ -323,7 +364,7 @@ function CustomerAccess({ agency, initialSignup = false, demoTarget }: { agency:
           <li>
             <strong>3. Track your event</strong>
             <p className="text-muted-foreground">
-              After the agency converts your accepted proposal into an event, follow its status
+              Once your quotation is accepted, Utsav coordinates arrangements and shares updates
               here.
             </p>
           </li>
@@ -349,6 +390,10 @@ function CustomerRequests({
 }) {
   const [page, setPage] = useState(0);
   const [show, setShow] = useState(false);
+  const [selected, setSelected] = useState("");
+  const [section, setSection] = useState<DetailSection>("brief");
+  const [draft, setDraft] = useState<ReturnType<typeof readBudget>>(null);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
@@ -359,6 +404,13 @@ function CustomerRequests({
     queryFn: () => listMyRequests({ data: { page, agency } }),
     retry: false,
   });
+  useEffect(() => {
+    const saved = readBudget();
+    if (saved) {
+      setDraft(saved);
+      setShow(true);
+    }
+  }, []);
   async function refresh() {
     await qc.invalidateQueries({ queryKey: ["my-client-requests", user.id] });
     if (communication) await qc.invalidateQueries({ queryKey: communicationKey(scope) });
@@ -376,7 +428,19 @@ function CustomerRequests({
       setBusy(false);
     }
   }
-  if (query.isPending) return <p role="status">Loading your requests…</p>;
+  function open(r: RequestRecord) {
+    setSelected(r.id);
+    setSection(r.status === "PROPOSAL_SENT" ? "quotation" : "brief");
+    setShow(false);
+    setError(null);
+    setNotice("");
+  }
+  if (query.isPending)
+    return (
+      <div className={panelClass} role="status">
+        Loading your events…
+      </div>
+    );
   if (query.isError || !query.data)
     return (
       <div className="space-y-3">
@@ -387,108 +451,317 @@ function CustomerRequests({
       </div>
     );
   const data = query.data;
+  const active = data.items.find((r) => r.id === selected);
+  const first = page === 0 && data.items.length === 0;
+  const start = () => {
+    setShow(true);
+    setSelected("");
+    setNotice("");
+    setError(null);
+  };
+  const back = () => {
+    setShow(false);
+    setSelected("");
+    setError(null);
+    setNotice("");
+  };
+  const newForm = show && data.agency;
   return (
     <div className="space-y-5">
-      {communication && <ClientInbox scope={scope} />}
-      <section className={panelClass + " space-y-3"}>
-        {data.agency ? (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold">{data.agency.name}</h2>
-                <p className="text-sm text-muted-foreground">
-                  Accepting event requests. Submitting a brief does not confirm a booking.
-                </p>
-              </div>
-              <Button onClick={() => setShow((v) => !v)}>
-                {show ? "Close form" : "Request an event"}
-              </Button>
-            </div>
-            {show && (
-              <RequestForm
-                key={data.agency.slug}
-                agency={data.agency.slug}
-                onCreated={async () => {
-                  setShow(false);
-                  setPage(0);
-                  await refresh();
-                }}
-              />
-            )}
-          </>
-        ) : (
-          <>
-            <h2 className="font-semibold">{managedMode ? "New event requests unavailable" : "Request access from an agency"}</h2>
-            <p className="text-sm text-muted-foreground">
-              {managedMode ? "UTSAV is not accepting new requests at the moment. Contact support." : agency
-                ? "This agency is not accepting new requests."
-                : "Use the event-request link provided by your agency to start a new event."}{" "}
-              You can still review existing requests below.
-            </p>
-          </>
-        )}
-      </section>
-      <ErrorNotice error={error} />
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">{managedMode ? "My events" : "My event requests"}</h2>
-        <Button variant="outline" size="sm" onClick={() => refresh()}>
-          Refresh
-        </Button>
-      </div>
-      {!data.items.length && (
-        <p className={panelClass + " text-sm text-muted-foreground"}>
-          No event requests on this page.
+      {notice && (
+        <p
+          role="status"
+          className="flex gap-2 items-center rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-900"
+        >
+          <CheckCircle2 size={18} />
+          {notice}
         </p>
       )}
-      {data.items.map((r, i) => (
-        <section key={r.id} className={panelClass + " space-y-4"}>
-          <RequestDetails request={r} customerView={managedMode} />
-          {managedMode && r.status === "CONVERTED" && r.event && (payments.demo || payments.manual) && <EventPayments requestId={r.id} userId={user.id} flags={payments} />}
-          {communication && <ClientConversation scope={scope} requestId={r.id} />}
-          {managedMode && r.status === "CONVERTED" && r.event && <ClientPublications requestId={r.id} userId={user.id}/>}
-          {serviceTracking && r.status === "CONVERTED" && r.event && (
-            <CustomerDelivery requestId={r.id} userId={user.id} initialOpen={managedMode && i === 0} />
-          )}
-
-          {r.proposals.map((p) => (
-            <div key={p.id} className="space-y-3">
-              <QuoteDetails request={r} proposal={p} />
-              {p.id === r.proposals[0]?.id &&
-                p.status === "SENT" &&
-                r.status === "PROPOSAL_SENT" && (
-                  <QuoteDecision request={r} proposal={p} busy={busy} act={act} />
-                )}
-            </div>
-          ))}
-          {r.status === "APPROVED" && (
-            <p className="rounded bg-muted p-3 text-sm">
-              Your proposal is approved. Your agency must now create and confirm the event. No
-              payment was taken.
-            </p>
-          )}
-          {r.status === "REVISION_REQUESTED" && (
+      <ErrorNotice error={error} />
+      {newForm ? (
+        <>
+          <Button variant="ghost" size="sm" onClick={back}>
+            <ArrowLeft size={16} /> Back to my events
+          </Button>
+          <DetailPane>
+            <h2 className="text-2xl font-semibold">Tell us about your event</h2>
             <p className="text-sm text-muted-foreground">
-              The agency can send a revised proposal. Refresh to check for updates.
+              Share your requirements to receive a personalised quotation. You can review it before
+              accepting anything.
             </p>
+            {draft && (
+              <div className="flex flex-wrap gap-3 justify-between items-center rounded-lg bg-muted p-3 text-sm">
+                <span>
+                  Your budget estimate has been imported. Review and edit before submitting.
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    discardBudget();
+                    setDraft(null);
+                  }}
+                >
+                  Discard estimate
+                </Button>
+              </div>
+            )}
+            <RequestForm
+              key={data.agency!.slug + (draft ? "-estimate" : "-blank")}
+              agency={data.agency!.slug}
+              draft={draft}
+              onCreated={async (id) => {
+                discardBudget();
+                setDraft(null);
+                setShow(false);
+                setPage(0);
+                setSelected(id);
+                setSection("brief");
+                setNotice("Your event request has been submitted. Utsav will review your brief.");
+                await refresh();
+              }}
+            />
+          </DetailPane>
+        </>
+      ) : active ? (
+        <CustomerEventDetail
+          key={active.id}
+          request={active}
+          userId={user.id}
+          managedMode={managedMode}
+          serviceTracking={serviceTracking}
+          communication={communication}
+          payments={payments}
+          section={section}
+          select={setSection}
+          back={back}
+          busy={busy}
+          act={act}
+        />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl font-semibold">
+              Welcome{user.name.trim() ? ", " + user.name.trim().split(/\s+/)[0] : ""}
+            </h2>
+            {!first && data.agency && (
+              <Button onClick={start}>
+                <Plus size={16} /> Plan another event
+              </Button>
+            )}
+          </div>
+          {first ? (
+            <section className="overflow-hidden rounded-2xl border bg-card shadow-sm grid md:grid-cols-[1.2fr_0.8fr]">
+              <div className="space-y-5 p-6 md:p-9">
+                <p className="text-sm font-semibold text-primary uppercase tracking-wider">
+                  Your next celebration
+                </p>
+                <h2 className="text-3xl font-semibold tracking-tight">
+                  Let's plan your first event.
+                </h2>
+                <p className="leading-relaxed text-muted-foreground">
+                  Tell us your event type, date, location, guests and budget. Utsav will review your
+                  brief, share a quotation and coordinate the agreed services.
+                </p>
+                {data.agency ? (
+                  <Button size="lg" onClick={start}>
+                    Plan my event <ArrowRight size={18} />
+                  </Button>
+                ) : (
+                  <p className="text-sm font-medium">
+                    New requests are currently unavailable.{" "}
+                    <Link className="underline" to="/contact">
+                      Contact Utsav
+                    </Link>
+                    .
+                  </p>
+                )}
+                <p className="text-sm text-muted-foreground">
+                  No charge to submit a request. No booking is confirmed until arrangements are
+                  agreed.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-3 border-t pt-4 text-sm">
+                  {[
+                    ["1. Share your brief", ClipboardCheck],
+                    ["2. Review quotation", Wallet],
+                    ["3. Track arrangements", CalendarDays],
+                  ].map(([label, Icon]) => {
+                    const I = Icon as typeof ClipboardCheck;
+                    return (
+                      <div key={String(label)} className="space-y-2">
+                        <I className="text-primary" size={22} />
+                        <p className="font-medium">{String(label)}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              <img
+                src="/utsav-wedding.webp"
+                alt="Decorated wedding venue"
+                width={831}
+                height={465}
+                className="h-56 w-full object-cover md:h-full"
+              />
+            </section>
+          ) : (
+            <>
+              {!data.agency && (
+                <p className="rounded-lg border bg-card p-3 text-sm">
+                  New events are temporarily closed. Your existing requests remain available.
+                </p>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xl font-semibold">My events</h3>
+                <Button variant="outline" size="sm" onClick={refresh}>
+                  Refresh
+                </Button>
+              </div>
+              {data.items.length ? (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {data.items.map((r) => (
+                    <EventSummaryCard key={r.id} request={r} onOpen={() => open(r)} />
+                  ))}
+                </div>
+              ) : (
+                <p className={panelClass}>No more events on this page.</p>
+              )}
+              {(page > 0 || data.hasNext) && (
+                <Pagination page={page} hasNext={data.hasNext} setPage={setPage} />
+              )}
+            </>
           )}
-        </section>
-      ))}
-      <Pagination page={page} hasNext={data.hasNext} setPage={setPage} />
+          {communication && !first && <ClientInbox scope={scope} />}
+        </>
+      )}
+      {active && communication && <ClientInbox scope={scope} />}
     </div>
   );
 }
-function RequestForm({ agency, onCreated }: { agency: string; onCreated: () => Promise<void> }) {
+function CustomerEventDetail({
+  request: r,
+  userId,
+  managedMode,
+  serviceTracking,
+  communication,
+  payments,
+  section,
+  select,
+  back,
+  busy,
+  act,
+}: {
+  request: RequestRecord;
+  userId: string;
+  managedMode: boolean;
+  serviceTracking: boolean;
+  communication: boolean;
+  payments: PaymentFlags;
+  section: DetailSection;
+  select: (s: DetailSection) => void;
+  back: () => void;
+  busy: boolean;
+  act: (fn: () => Promise<unknown>) => Promise<void>;
+}) {
+  const converted = r.status === "CONVERTED" && !!r.event,
+    sections: { id: DetailSection; label: string }[] = [{ id: "brief", label: "Overview" }];
+  if (r.proposals.length) sections.push({ id: "quotation", label: "Quotation" });
+  if (converted && serviceTracking) sections.push({ id: "arrangements", label: "Arrangements" });
+  if (converted && managedMode && (payments.demo || payments.manual))
+    sections.push({ id: "installments", label: "Installments" });
+  if (converted && managedMode) sections.push({ id: "updates", label: "Shared updates" });
+  if (communication) sections.push({ id: "messages", label: "Messages" });
+  const current = sections.some((s) => s.id === section) ? section : "brief";
+  return (
+    <>
+      <Button variant="ghost" size="sm" onClick={back}>
+        <ArrowLeft size={16} /> All my events
+      </Button>
+      <div className="flex flex-wrap justify-between items-start gap-3">
+        <div>
+          <h2 className="text-2xl sm:text-3xl font-semibold break-words">{r.title}</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            {r.eventType} · {r.city}
+          </p>
+        </div>
+        <JourneyStatus request={r} />
+      </div>
+      <JourneyProgress request={r} />
+      <DetailNav sections={sections} active={current} select={select} />
+      {current === "brief" && (
+        <DetailPane>
+          <RequestDetails request={r} customerView={managedMode} hideHeading />
+          {r.status === "PROPOSAL_SENT" && (
+            <Button onClick={() => select("quotation")}>
+              Review quotation <ArrowRight size={16} />
+            </Button>
+          )}
+          {converted && serviceTracking && (
+            <Button variant="outline" onClick={() => select("arrangements")}>
+              View arrangements <ArrowRight size={16} />
+            </Button>
+          )}
+        </DetailPane>
+      )}
+      {current === "quotation" && (
+        <DetailPane>
+          <h3 className="text-lg font-semibold">Your quotation</h3>
+          {r.proposals.map((p, i) => (
+            <div key={p.id} className="space-y-3">
+              {i === 0 ? (
+                <QuoteDetails request={r} proposal={p} />
+              ) : (
+                <details className="rounded border p-3">
+                  <summary className="cursor-pointer text-sm font-medium">
+                    Previous quotation · version {p.version}
+                  </summary>
+                  <div className="mt-3">
+                    <QuoteDetails request={r} proposal={p} />
+                  </div>
+                </details>
+              )}
+              {i === 0 && p.status === "SENT" && r.status === "PROPOSAL_SENT" && (
+                <QuoteDecision request={r} proposal={p} busy={busy} act={act} />
+              )}
+            </div>
+          ))}
+        </DetailPane>
+      )}
+      {current === "arrangements" && (
+        <CustomerDelivery requestId={r.id} userId={userId} initialOpen />
+      )}
+      {current === "installments" && (
+        <EventPayments requestId={r.id} userId={userId} flags={payments} />
+      )}
+      {current === "updates" && <ClientPublications expanded requestId={r.id} userId={userId} />}
+      {current === "messages" && (
+        <ClientConversation expanded scope={{ side: "CUSTOMER", userId }} requestId={r.id} />
+      )}
+    </>
+  );
+}
+
+function RequestForm({
+  agency,
+  draft,
+  onCreated,
+}: {
+  agency: string;
+  draft: ReturnType<typeof readBudget>;
+  onCreated: (id: string) => Promise<void>;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [services, setServices] = useState<string[]>([]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy) return;
     const f = new FormData(e.currentTarget),
       s = (name: string) => String(f.get(name) || "");
     setBusy(true);
     setError(null);
     try {
-      await createClientRequest({
+      const created = await createClientRequest({
         data: {
           agency,
           title: s("title"),
@@ -504,7 +777,7 @@ function RequestForm({ agency, onCreated }: { agency: string; onCreated: () => P
           phone: s("phone"),
         },
       });
-      await onCreated();
+      await onCreated(created.id);
     } catch (e) {
       setError(e);
     } finally {
@@ -512,7 +785,7 @@ function RequestForm({ agency, onCreated }: { agency: string; onCreated: () => P
     }
   }
   return (
-    <form onSubmit={submit} className="space-y-4 border-t border-border pt-4">
+    <form onSubmit={submit} className="space-y-5 border-t border-border pt-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Event name">
           <input
@@ -525,7 +798,14 @@ function RequestForm({ agency, onCreated }: { agency: string; onCreated: () => P
           />
         </Field>
         <Field label="Event type">
-          <select name="type" required defaultValue="" className={fieldClass}>
+          <select
+            name="type"
+            required
+            defaultValue={
+              draft?.eventType === "Campus fest" ? "College event" : draft?.eventType || ""
+            }
+            className={fieldClass}
+          >
             <option value="" disabled>
               Select event type
             </option>
@@ -546,6 +826,7 @@ function RequestForm({ agency, onCreated }: { agency: string; onCreated: () => P
             required
             minLength={2}
             maxLength={100}
+            defaultValue={draft?.city ?? ""}
             placeholder="Ahmedabad"
             className={fieldClass}
           />
@@ -562,6 +843,7 @@ function RequestForm({ agency, onCreated }: { agency: string; onCreated: () => P
           <input
             type="number"
             name="guests"
+            defaultValue={draft?.guests ?? ""}
             min={1}
             max={100000}
             step={1}
@@ -572,6 +854,7 @@ function RequestForm({ agency, onCreated }: { agency: string; onCreated: () => P
         <Field label="Maximum target budget (₹)">
           <input
             name="budget"
+            defaultValue={draft?.total != null ? String(draft.total) : ""}
             inputMode="decimal"
             placeholder="5,00,000"
             required
@@ -608,6 +891,7 @@ function RequestForm({ agency, onCreated }: { agency: string; onCreated: () => P
       <Field label="Additional requirements (optional)">
         <textarea
           name="notes"
+          defaultValue={draft ? "Budget estimate preferences: " + budgetNotes(draft) : ""}
           rows={4}
           maxLength={3000}
           className={fieldClass}
@@ -615,9 +899,8 @@ function RequestForm({ agency, onCreated }: { agency: string; onCreated: () => P
         />
       </Field>
       <p className="text-sm text-muted-foreground">
-        Your event details and contact information will be shared with this agency so it can prepare
-        a proposal. Use sample details while evaluating the pilot; do not include confidential
-        information.
+        Your details are shared with Utsav to prepare your quotation. Only include information
+        necessary for planning; never share passwords, banking details or confidential documents.
       </p>
       <ErrorNotice error={error} />
       <Button disabled={busy || services.length === 0} type="submit">
@@ -657,8 +940,8 @@ function QuoteDecision({
           checked={agree}
           onChange={(e) => setAgree(e.target.checked)}
         />
-        I have reviewed the scope and total of {formatMoney(p.totalPaise)}. This approval is not a
-        payment or booking confirmation.
+        I have reviewed the scope and total of {formatMoney(p.totalPaise)}. Accepting the quotation
+        does not confirm a booking or transfer money.
       </label>
       {p.totalPaise > r.budgetPaise && (
         <label className="flex items-start gap-2 text-sm">
@@ -688,7 +971,7 @@ function QuoteDecision({
             )
           }
         >
-          Approve proposal
+          Accept quotation
         </Button>
         <Button variant="outline" disabled={busy} onClick={() => setRevision((v) => !v)}>
           Request changes

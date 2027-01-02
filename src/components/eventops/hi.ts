@@ -1,4 +1,119 @@
 export const hindi: Record<string, string> = {
+  "Event types": "आयोजन के प्रकार",
+  "Cost estimate": "बजट अनुमान",
+  "Plan your event": "अपना आयोजन प्लान करें",
+  "Request an event": "आयोजन का अनुरोध करें",
+  "Event planning & coordination · India": "आयोजन योजना और समन्वय · भारत",
+  "Your occasion.": "आपका अवसर।",
+  "Our planning.": "हमारी योजना।",
+  "Your celebration.": "आपका उत्सव।",
+  "From weddings and celebrations to corporate events, share your requirements and budget. Utsav coordinates the agreed arrangements while you stay informed.":
+    "शादी, समारोह या कॉर्पोरेट आयोजन के लिए अपनी ज़रूरतें और बजट बताएँ। उत्सव तय व्यवस्थाओं का समन्वय करता है और आपको जानकारी देता रहता है।",
+  "Estimate your budget": "बजट का अनुमान लगाएँ",
+  "No charge to submit an event brief.": "आयोजन का अनुरोध भेजने का कोई शुल्क नहीं।",
+  "Venue · Catering · Decor · Coordination": "स्थल · खानपान · सजावट · समन्वय",
+  "One event brief": "एक आयोजन अनुरोध",
+  "Tell us what you need": "अपनी ज़रूरतें बताएँ",
+  "Personalised quotation": "आपके अनुसार कोटेशन",
+  "Review costs and scope": "खर्च और सेवाएँ जाँचें",
+  "Private customer portal": "निजी ग्राहक पोर्टल",
+  "Follow your own event": "अपने आयोजन की प्रगति देखें",
+  "Your journey, step by step.": "आपका आयोजन, चरणबद्ध तरीके से।",
+  "Share your event brief": "आयोजन की जानकारी दें",
+  "Tell us the occasion, date, city, guests, services and budget.":
+    "अवसर, तारीख़, शहर, अतिथि, सेवाएँ और बजट बताएँ।",
+  "Review your quotation": "अपना कोटेशन जाँचें",
+  "Get an itemised proposal. Request changes or accept the agreed scope.":
+    "विस्तृत कोटेशन पाएँ। बदलाव माँगें या तय सेवाएँ स्वीकार करें।",
+  "Follow arrangements": "व्यवस्थाओं की प्रगति देखें",
+  "Utsav coordinates the services and shares progress in your private account.":
+    "उत्सव सेवाओं का समन्वय करके आपके निजी खाते में जानकारी देता है।",
+  "Review updates & completion": "अपडेट और समापन देखें",
+  "Follow your installment schedule, messages and shared reports as the event progresses.":
+    "किस्तों की जानकारी, संदेश और साझा रिपोर्ट देखें।",
+  "Our services": "हमारी सेवाएँ",
+  "Plan the details that matter.": "हर ज़रूरी व्यवस्था की योजना।",
+  "Choose the services you need in your event brief.": "अपने आयोजन अनुरोध में ज़रूरी सेवाएँ चुनें।",
+  "Venue & scheduling": "स्थल और समय-सारणी",
+  "Find suitable spaces and coordinate the event timeline, subject to availability.":
+    "उपलब्धता के अनुसार उपयुक्त स्थल और समय-सारणी तय करें।",
+  "Catering & hospitality": "खानपान और आतिथ्य",
+  "Plan menus, guest requirements and catering arrangements.":
+    "मेनू, अतिथियों की ज़रूरतें और खानपान की व्यवस्था करें।",
+  "Decor & production": "सजावट और प्रोडक्शन",
+  "Coordinate decor, lighting, stage and sound requirements.":
+    "सजावट, रोशनी, मंच और ध्वनि की व्यवस्था करें।",
+  "Entertainment & staffing": "मनोरंजन और स्टाफ",
+  "Arrange performers, event staff and on-site coordination.":
+    "कलाकारों, आयोजन टीम और स्थल समन्वय की व्यवस्था करें।",
+  "Photography & videography": "फ़ोटोग्राफ़ी और वीडियोग्राफ़ी",
+  "Coordinate coverage and delivery expectations with the selected providers.":
+    "चुने हुए सेवा प्रदाताओं के साथ कवरेज और डिलीवरी तय करें।",
+  "Budget & quotation": "बजट और कोटेशन",
+  "Receive an itemised quotation and review your agreed installment schedule.":
+    "विस्तृत कोटेशन और तय किस्तों की जानकारी पाएँ।",
+  "For every kind of gathering.": "हर तरह के आयोजन के लिए।",
+  "Budget with clarity": "बजट की स्पष्ट योजना",
+  "Start with a budget that works for you.": "अपने बजट के अनुसार शुरुआत करें।",
+  "Explore how your budget could be divided across venue, catering, decor and more. Send the estimate with your brief for a tailored quotation.":
+    "स्थल, खानपान, सजावट आदि के लिए बजट बाँटें और अनुमान के साथ अपना अनुरोध भेजें।",
+  "Ready to plan your event?": "अपना आयोजन प्लान करने के लिए तैयार हैं?",
+  "You celebrate. We coordinate.": "आप उत्सव मनाएँ। हम व्यवस्थाएँ संभालें।",
+  "A single journey from event requirements to an agreed quotation and coordinated arrangements. Your account keeps you informed without exposing internal operations.":
+    "आयोजन की ज़रूरतों से लेकर तय कोटेशन और व्यवस्थाओं तक, सारी जानकारी आपके खाते में।",
+  "Your event, your requirements.": "आपका आयोजन, आपकी ज़रूरतें।",
+  "Tell us what to arrange; the quotation will define the agreed scope.":
+    "बताएँ क्या व्यवस्था चाहिए; कोटेशन में तय सेवाएँ दर्ज होंगी।",
+  "Your account": "आपका खाता",
+  "Know what happens next.": "जानें अगला चरण क्या है।",
+  "Review your own quotation, track arrangements, view installment information and communicate with Utsav. Supplier purchase costs and staff assignments stay internal.":
+    "कोटेशन, व्यवस्थाओं की प्रगति, किस्तों की जानकारी और उत्सव से संवाद अपने खाते में देखें। आपूर्तिकर्ताओं की लागत और टीम की ज़िम्मेदारियाँ केवल आंतरिक उपयोग के लिए हैं।",
+  "Share your event brief.": "आयोजन की जानकारी दें।",
+  "Every event is different.": "हर आयोजन अलग होता है।",
+  "Event cost estimate": "आयोजन का बजट अनुमान",
+  "Build an indicative budget in rupees, then share your brief for a personalised quotation. Event costs depend on your requirements and availability, rather than a fixed package.":
+    "रुपयों में अनुमानित बजट बनाएँ और व्यक्तिगत कोटेशन के लिए अनुरोध भेजें। खर्च ज़रूरतों और उपलब्धता पर निर्भर है।",
+  "Request a quotation": "कोटेशन माँगें",
+  "What determines the cost?": "खर्च कैसे तय होता है?",
+  "The final quotation lists the agreed services, applicable costs and exclusions.":
+    "अंतिम कोटेशन में तय सेवाएँ, लागू खर्च और शामिल न होने वाली सेवाएँ दर्ज होंगी।",
+  "Guest count & venue": "अतिथि संख्या और स्थल",
+  "Guest numbers, location, date and venue availability.":
+    "अतिथि संख्या, स्थान, तारीख़ और स्थल की उपलब्धता।",
+  "Services & scope": "सेवाएँ और कार्यक्षेत्र",
+  "Catering, decor, production, photography, entertainment and staffing.":
+    "खानपान, सजावट, प्रोडक्शन, फ़ोटोग्राफ़ी, मनोरंजन और स्टाफ।",
+  "Quotation & installments": "कोटेशन और किस्तें",
+  "Review the itemised quotation before accepting. Installments are arranged after your event is created.":
+    "स्वीकार करने से पहले विस्तृत कोटेशन जाँचें। आयोजन बनने के बाद किस्तों की व्यवस्था होती है।",
+  "The calculator is a planning estimate, not a market quote or guaranteed service price. Submitting your brief does not charge you or confirm a booking.":
+    "कैलकुलेटर केवल योजना के लिए अनुमान है, वास्तविक बाज़ार मूल्य या गारंटी नहीं। अनुरोध भेजने से शुल्क या बुकिंग की पुष्टि नहीं होती।",
+  "Request your personalised quotation.": "अपना व्यक्तिगत कोटेशन माँगें।",
+  "Anyone planning a wedding, celebration, corporate event, festival or gathering. Share your requirements so Utsav can assess the arrangements.":
+    "शादी, समारोह, कॉर्पोरेट आयोजन, उत्सव या किसी भी कार्यक्रम की योजना बनाने वालों के लिए।",
+  "How much will my event cost?": "मेरे आयोजन का खर्च कितना होगा?",
+  "Every event is different. The estimate calculator helps allocate your budget; your actual quotation depends on the agreed scope, availability, guest count and location.":
+    "हर आयोजन अलग है। कैलकुलेटर बजट बाँटने में मदद करता है; वास्तविक कोटेशन तय सेवाओं, उपलब्धता, अतिथि संख्या और स्थान पर निर्भर है।",
+  "Do I have to pay to submit a request?": "क्या अनुरोध भेजने का शुल्क है?",
+  "No. Submitting a brief and reviewing a quotation does not transfer money or reserve services.":
+    "नहीं। अनुरोध भेजने और कोटेशन देखने से कोई धन हस्तांतरण या बुकिंग नहीं होती।",
+  "How do I track my event?": "अपने आयोजन की प्रगति कैसे देखूँ?",
+  "Sign in to your customer account to see your own quotations, arrangements, messages and installment schedule.":
+    "अपने खाते में कोटेशन, व्यवस्थाएँ, संदेश और किस्तों की जानकारी देखें।",
+  "Can I request changes to my quotation?": "क्या कोटेशन में बदलाव माँग सकता हूँ?",
+  "Yes. Review the itemised quotation and request changes before accepting it.":
+    "हाँ। विस्तृत कोटेशन जाँचें और स्वीकार करने से पहले बदलाव माँगें।",
+  "When is my event confirmed?": "मेरा आयोजन कब पक्का होगा?",
+  "A request or accepted quotation is not a confirmed booking. Utsav must confirm the agreed arrangements. The current checkout is a simulation; it does not collect actual money.":
+    "अनुरोध या स्वीकृत कोटेशन बुकिंग की पुष्टि नहीं है। उत्सव तय व्यवस्थाओं की पुष्टि करेगा। वर्तमान चेकआउट अभ्यास के लिए है, इससे वास्तविक धन नहीं लिया जाता।",
+  "Learn how event requests, quotations and arrangements work.":
+    "जानें अनुरोध, कोटेशन और व्यवस्थाएँ कैसे काम करती हैं।",
+  "Event enquiry": "आयोजन संबंधी पूछताछ",
+  "Existing event support": "मौजूदा आयोजन सहायता",
+  "Account support": "खाता सहायता",
+  "Event and partnership enquiries": "आयोजन और साझेदारी की पूछताछ",
+  "Event planning and coordination, from your first brief to the celebration. Rooted in India.":
+    "पहले अनुरोध से उत्सव तक आयोजन की योजना और समन्वय। भारत में निर्मित।",
   "View preview": "झलक देखें",
   "Reserve the venue, assign equipment and confirm the setup schedule.":
     "स्थल बुक करें, उपकरण बाँटें और तैयारी का समय तय करें।",

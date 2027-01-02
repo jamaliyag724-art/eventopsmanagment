@@ -10,10 +10,10 @@ export const eventKinds = [
 const key = "utsav-budget-v5";
 const schema = z.object({
   at: z.number().int(),
-  total: z.number().int().min(1).max(999999999),
+  total: z.number().int().min(1).max(10000000),
   city: z.string().max(100),
   eventType: z.enum(eventKinds),
-  guests: z.number().int().min(1).max(999999),
+  guests: z.number().int().min(1).max(100000),
   parts: z
     .array(z.number().int().min(0).max(100))
     .length(6)

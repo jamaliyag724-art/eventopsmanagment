@@ -55,6 +55,31 @@ export function Sidebar({
       toast.error(e instanceof Error ? e.message : "Could not switch workspace.");
     }
   }
+  const managed = user.managedMode;
+  const canManage = (user.organizationRole || "")
+    .split(",")
+    .some((r) => ["owner", "admin", "manager"].includes(r.trim()));
+  const groups = managed
+    ? [
+        { label: "Client management", slugs: ["clients", "overview", "events"] },
+        {
+          label: "Event delivery",
+          slugs: [
+            "planning",
+            "vendors",
+            "venues",
+            "workforce",
+            "workshops",
+            "sponsors",
+            "live-operations",
+          ],
+        },
+        {
+          label: "Records & reporting",
+          slugs: ["finance", "documents", "intelligence", "analytics", "settings"],
+        },
+      ]
+    : [{ label: "", slugs: modules.map((m) => m.slug) }];
   return (
     <>
       {mobileOpen && (
@@ -100,7 +125,13 @@ export function Sidebar({
             <X />
           </Button>
         </div>
-        {!collapsed && (
+        {!collapsed && managed && (
+          <div className="mx-3 mt-4 rounded-lg border bg-background p-3">
+            <p className="font-medium text-sm">Utsav operations</p>
+            <p className="text-xs text-muted-foreground">Internal team</p>
+          </div>
+        )}
+        {!collapsed && !managed && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button className="mx-3 mt-4 flex items-center gap-2 rounded-lg border bg-background p-3 text-left">
@@ -134,18 +165,30 @@ export function Sidebar({
           className="flex-1 overflow-y-auto px-3 py-5 space-y-1"
           aria-label="Workspace navigation"
         >
-          {modules.map(({ label, slug, icon: Icon }) => (
-            <Link
-              key={slug}
-              to="/app/$module"
-              params={{ module: slug }}
-              onClick={() => setMobileOpen(false)}
-              title={label}
-              className={`flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] ${module === slug && !admin ? "bg-sidebar-primary font-medium text-sidebar-primary-foreground" : "hover:bg-sidebar-accent"}`}
-            >
-              <Icon className="h-[17px] w-[17px] shrink-0" />
-              {!collapsed && label}
-            </Link>
+          {groups.map((group) => (
+            <div key={group.label} className="space-y-1">
+              {!collapsed && group.label && (
+                <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {group.label}
+                </p>
+              )}
+              {group.slugs
+                .filter((s) => !managed || s !== "clients" || canManage)
+                .map((s) => modules.find((m) => m.slug === s)!)
+                .map(({ label, slug, icon: Icon }) => (
+                  <Link
+                    key={slug}
+                    to="/app/$module"
+                    params={{ module: slug }}
+                    onClick={() => setMobileOpen(false)}
+                    title={label}
+                    className={`flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] ${module === slug && !admin ? "bg-sidebar-primary font-medium text-sidebar-primary-foreground" : "hover:bg-sidebar-accent"}`}
+                  >
+                    <Icon className="h-[17px] w-[17px] shrink-0" />
+                    {!collapsed && label}
+                  </Link>
+                ))}
+            </div>
           ))}
           {user.platformRole === "PLATFORM_ADMIN" && (
             <Link

@@ -10,9 +10,21 @@ import {
   downloadClientPublication,
 } from "@/lib/client-publications.functions";
 
-type Props = { requestId: string; userId: string; organizationId?: string; agency?: boolean };
-export function ClientPublications({ requestId, userId, organizationId, agency = false }: Props) {
-  const [open, setOpen] = useState(false),
+type Props = {
+  requestId: string;
+  userId: string;
+  organizationId?: string;
+  agency?: boolean;
+  expanded?: boolean;
+};
+export function ClientPublications({
+  requestId,
+  userId,
+  organizationId,
+  agency = false,
+  expanded = false,
+}: Props) {
+  const [open, setOpen] = useState(expanded),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>(null);
   const [title, setTitle] = useState(""),

@@ -27,11 +27,13 @@ export type AdminSection = (typeof adminSections)[number];
 export function RealAdmin({
   search,
   userId,
+  managedMode = false,
   section,
   navigate,
 }: {
   search: string;
   userId: string;
+  managedMode?: boolean;
   section?: AdminSection;
   navigate?: (section: AdminSection) => void;
 }) {
@@ -42,16 +44,18 @@ export function RealAdmin({
     <div className="space-y-5">
       {!section && (
         <nav aria-label="Administration sections" className="flex flex-wrap gap-2">
-          {adminSections.map((name) => (
-            <Button
-              size="sm"
-              key={name}
-              variant={tab === name ? "default" : "outline"}
-              onClick={() => go(name)}
-            >
-              {name}
-            </Button>
-          ))}
+          {adminSections
+            .filter((name) => !managedMode || name !== "Demo billing")
+            .map((name) => (
+              <Button
+                size="sm"
+                key={name}
+                variant={tab === name ? "default" : "outline"}
+                onClick={() => go(name)}
+              >
+                {name}
+              </Button>
+            ))}
         </nav>
       )}
       {tab === "Overview" ? (
@@ -61,7 +65,7 @@ export function RealAdmin({
       ) : tab === "Traffic" ? (
         <AdminTrends userId={userId} />
       ) : tab === "Finance" ? (
-        <AdminFinanceV2 userId={userId} />
+        <AdminFinanceV2 userId={userId} managedMode={managedMode} />
       ) : tab === "Activity" ? (
         <AdminActivityV2 userId={userId} search={search} />
       ) : tab === "Documents" ? (
@@ -81,7 +85,13 @@ export function RealAdmin({
           <AdminRecords search={search} userId={userId} />
         </>
       ) : (
-        <LegacyAdmin key={tab} tab={tab} search={search} userId={userId} />
+        <LegacyAdmin
+          key={tab}
+          tab={tab}
+          search={search}
+          userId={userId}
+          managedMode={managedMode}
+        />
       )}
     </div>
   );
@@ -91,10 +101,12 @@ function LegacyAdmin({
   search,
   userId,
   tab,
+  managedMode = false,
 }: {
   search: string;
   userId: string;
   tab: "Organizations" | "Enquiries" | "Demo billing";
+  managedMode?: boolean;
 }) {
   const q = useQuery({
     queryKey: ["platform", userId, "admin"],
@@ -172,7 +184,8 @@ function LegacyAdmin({
                     <div>
                       <p className="font-medium">{o.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {o._count.members} members · {o._count.events} events · {o.demoPlan} demo ·{" "}
+                        {o._count.members} members · {o._count.events} events ·{" "}
+                        {!managedMode && o.demoPlan + " · "}
                         {o.disabledAt ? "Suspended" : "Active"}
                       </p>
                     </div>

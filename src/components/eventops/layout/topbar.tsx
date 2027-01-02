@@ -20,6 +20,7 @@ import {
 
 type TopbarProps = {
   title: string;
+  hideSearch?: boolean;
   user: CurrentUserContext;
   search: string;
   setSearch: Dispatch<SetStateAction<string>>;
@@ -30,6 +31,7 @@ type TopbarProps = {
 
 export function Topbar({
   title,
+  hideSearch = false,
   user,
   search,
   setSearch,
@@ -89,29 +91,32 @@ export function Topbar({
         </div>
 
         <div className="flex items-center gap-2 md:gap-3">
-          <label className="relative hidden w-[min(32vw,270px)] md:block">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search workspace"
-              aria-label="Search workspace"
-              className="h-9 pl-9 pr-12 text-xs"
-            />
-          </label>
+          {!hideSearch && (
+            <>
+              <label className="relative hidden w-[min(32vw,270px)] md:block">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search workspace"
+                  aria-label="Search workspace"
+                  className="h-9 pl-9 pr-12 text-xs"
+                />
+              </label>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            className="md:hidden"
-            aria-label="Search"
-            onClick={() => {
-              document.getElementById("mobile-search")?.focus();
-            }}
-          >
-            <Search className="h-4 w-4" />
-          </Button>
-
+              <Button
+                variant="ghost"
+                size="icon"
+                className="md:hidden"
+                aria-label="Search"
+                onClick={() => {
+                  document.getElementById("mobile-search")?.focus();
+                }}
+              >
+                <Search className="h-4 w-4" />
+              </Button>
+            </>
+          )}
           <div className="relative">
             <Button
               variant="ghost"
@@ -191,14 +196,16 @@ export function Topbar({
         </div>
       </header>
 
-      <Input
-        id="mobile-search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search workspace"
-        aria-label="Search workspace"
-        className="m-4 w-[calc(100%-2rem)] md:hidden"
-      />
+      {!hideSearch && (
+        <Input
+          id="mobile-search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search workspace"
+          aria-label="Search workspace"
+          className="m-4 w-[calc(100%-2rem)] md:hidden"
+        />
+      )}
     </>
   );
 }

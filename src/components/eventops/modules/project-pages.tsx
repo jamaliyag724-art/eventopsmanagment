@@ -97,10 +97,7 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
   const d = q.data;
   return (
     <div className="space-y-6">
-      <PageTitle
-        title="Workspace settings"
-        description="Manage your account and team access."
-      />
+      <PageTitle title="Workspace settings" description="Manage your account and team access." />
       <div className="grid gap-4 lg:grid-cols-2">
         <form
           className={panel + " space-y-3"}
@@ -172,7 +169,9 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
           </label>
           <Button disabled={busy}>Change password</Button>
           <p className="text-xs text-muted-foreground">
-            <a className="underline" href="/login?mode=forgot">Forgot password?</a>
+            <a className="underline" href="/login?mode=forgot">
+              Forgot password?
+            </a>
           </p>
         </form>
       </div>
@@ -182,12 +181,14 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
             <div className={panel}>
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h2 className="font-semibold">{d.organization.name}</h2>
+                  <h2 className="font-semibold">
+                    {user.managedMode ? "Utsav operations" : d.organization.name}
+                  </h2>
                   <p className="text-xs text-muted-foreground">
                     Your role: {user.organizationRole}
                   </p>
                 </div>
-                <Badge>Free early access</Badge>
+                <Badge>{user.managedMode ? "Internal team" : "Free early access"}</Badge>
               </div>
               <div className="mt-5 overflow-x-auto">
                 <table className="w-full text-left text-sm">
@@ -208,55 +209,61 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
                         <td className="p-2">{m.role}</td>
                         <td className="p-2">
                           {m.user.disabledAt ? "Suspended" : "Active"}
-                          {!user.managedMode && d.admin && m.user.id !== user.id && !m.role.includes("owner") && (
-                            <select
-                              disabled={busy}
-                              aria-label={"Role for " + m.user.name}
-                              className="ml-2 rounded-md border bg-background p-1 text-xs"
-                              value={m.role}
-                              onChange={(e) => {
-                                const next = e.target.value as "member" | "manager" | "admin";
-                                if (confirm("Change member role?"))
-                                  void action(
-                                    async () =>
-                                      assertResult(
-                                        await authClient.organization.updateMemberRole({
-                                          memberId: m.id,
-                                          role: next,
-                                          organizationId: org,
-                                        }),
-                                      ),
-                                    "Member role updated.",
-                                  );
-                              }}
-                            >
-                              <option value="member">Member</option>
-                              <option value="manager">Manager</option>
-                              <option value="admin">Admin</option>
-                            </select>
-                          )}
-                          {!user.managedMode && d.admin && m.user.id !== user.id && !m.role.includes("owner") && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              disabled={busy}
-                              onClick={() => {
-                                if (confirm("Remove this member from the workspace?"))
-                                  void action(
-                                    async () =>
-                                      assertResult(
-                                        await authClient.organization.removeMember({
-                                          memberIdOrEmail: m.id,
-                                          organizationId: org,
-                                        }),
-                                      ),
-                                    "Member removed.",
-                                  );
-                              }}
-                            >
-                              Remove
-                            </Button>
-                          )}
+                          {!user.managedMode &&
+                            d.admin &&
+                            m.user.id !== user.id &&
+                            !m.role.includes("owner") && (
+                              <select
+                                disabled={busy}
+                                aria-label={"Role for " + m.user.name}
+                                className="ml-2 rounded-md border bg-background p-1 text-xs"
+                                value={m.role}
+                                onChange={(e) => {
+                                  const next = e.target.value as "member" | "manager" | "admin";
+                                  if (confirm("Change member role?"))
+                                    void action(
+                                      async () =>
+                                        assertResult(
+                                          await authClient.organization.updateMemberRole({
+                                            memberId: m.id,
+                                            role: next,
+                                            organizationId: org,
+                                          }),
+                                        ),
+                                      "Member role updated.",
+                                    );
+                                }}
+                              >
+                                <option value="member">Member</option>
+                                <option value="manager">Manager</option>
+                                <option value="admin">Admin</option>
+                              </select>
+                            )}
+                          {!user.managedMode &&
+                            d.admin &&
+                            m.user.id !== user.id &&
+                            !m.role.includes("owner") && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                disabled={busy}
+                                onClick={() => {
+                                  if (confirm("Remove this member from the workspace?"))
+                                    void action(
+                                      async () =>
+                                        assertResult(
+                                          await authClient.organization.removeMember({
+                                            memberIdOrEmail: m.id,
+                                            organizationId: org,
+                                          }),
+                                        ),
+                                      "Member removed.",
+                                    );
+                                }}
+                              >
+                                Remove
+                              </Button>
+                            )}
                         </td>
                       </tr>
                     ))}
@@ -268,7 +275,8 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
               <div className={panel + " space-y-4"}>
                 <h2 className="font-semibold">Invite a team member</h2>
                 <p className="text-xs text-muted-foreground">
-                  Share the invitation ID privately with the intended recipient. Invitation emails are not sent automatically. Verify the recipient before granting access.
+                  Share the invitation ID privately with the intended recipient. Invitation emails
+                  are not sent automatically. Verify the recipient before granting access.
                 </p>
                 <form
                   className="flex flex-wrap gap-2"
@@ -354,44 +362,58 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
                 ))}
               </div>
             )}
-            {!user.managedMode && <form
-              className={panel + " space-y-3"}
-              onSubmit={(e) => {
-                e.preventDefault();
-                void action(async () => {
-                  assertResult(
-                    await authClient.organization.acceptInvitation({ invitationId: invite.trim() }),
-                  );
-                  setInvite("");
-                }, "Invitation accepted. Select the organization in the sidebar.");
-              }}
-            >
-              <h2 className="font-semibold">Join another workspace</h2>
-              <div className="flex gap-2">
-                <Input
-                  required
-                  placeholder="Invitation ID"
-                  value={invite}
-                  onChange={(e) => setInvite(e.target.value)}
-                />
-                <Button disabled={busy}>Join</Button>
-              </div>
-            </form>}
-            {user.managedMode && <p className={panel}>Team access is managed by a UTSAV platform administrator.</p>}
-            <div className={panel + " space-y-4"}>
-              <h2 className="font-semibold">Free early access</h2>
-<p className="text-sm">₹0 · No card or recurring charges. Use sample records for evaluation.</p>
-<a href="/pricing" className="underline">See planned subscriptions →</a>
-{d.payments.length>0&&<p className="text-sm">Previous billing simulations · no charges</p>}
-{d.payments.map((p) => (
-                <div className="flex justify-between border-t pt-2 text-sm" key={p.id}>
-                  <span>
-                    {prettyStatus(p.plan)} · {new Date(p.createdAt).toLocaleDateString("en-IN")}
-                  </span>
-                  <span>{inr(Number(p.amount))} · simulated</span>
+            {!user.managedMode && (
+              <form
+                className={panel + " space-y-3"}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void action(async () => {
+                    assertResult(
+                      await authClient.organization.acceptInvitation({
+                        invitationId: invite.trim(),
+                      }),
+                    );
+                    setInvite("");
+                  }, "Invitation accepted. Select the organization in the sidebar.");
+                }}
+              >
+                <h2 className="font-semibold">Join another workspace</h2>
+                <div className="flex gap-2">
+                  <Input
+                    required
+                    placeholder="Invitation ID"
+                    value={invite}
+                    onChange={(e) => setInvite(e.target.value)}
+                  />
+                  <Button disabled={busy}>Join</Button>
                 </div>
-              ))}
-            </div>
+              </form>
+            )}
+            {user.managedMode && (
+              <p className={panel}>Team access is managed by a UTSAV platform administrator.</p>
+            )}
+            {!user.managedMode && (
+              <div className={panel + " space-y-4"}>
+                <h2 className="font-semibold">Free early access</h2>
+                <p className="text-sm">
+                  ₹0 · No card or recurring charges. Use sample records for evaluation.
+                </p>
+                <a href="/pricing" className="underline">
+                  See planned subscriptions →
+                </a>
+                {d.payments.length > 0 && (
+                  <p className="text-sm">Previous billing simulations · no charges</p>
+                )}
+                {d.payments.map((p) => (
+                  <div className="flex justify-between border-t pt-2 text-sm" key={p.id}>
+                    <span>
+                      {prettyStatus(p.plan)} · {new Date(p.createdAt).toLocaleDateString("en-IN")}
+                    </span>
+                    <span>{inr(Number(p.amount))} · simulated</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </>
         )}
       </DataState>
