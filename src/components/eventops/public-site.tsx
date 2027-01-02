@@ -3,7 +3,7 @@ import { accessOptions } from "@/lib/access.functions";
 import { readBudget, discardBudget } from "@/lib/budget-draft";
 import { signOutCurrentSession } from "@/lib/session.functions";
 import { Language, useHindi } from "./language";
-import { MotionChoice, Greeting, Gallery, Journey, Budget } from "./india";
+import { MotionChoice, Greeting, Budget } from "./india";
 import { useT } from "./language";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -42,15 +42,7 @@ import { getCurrentUser } from "@/lib/auth.functions";
 import { authClient } from "@/lib/auth-client";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ModuleTour, type SampleKey } from "./module-samples";
 import { workflows } from "./event-workflows";
-import {
-  MAX_DOCUMENT_BYTES,
-  WORKSPACE_DOCUMENT_BYTES,
-  WORKSPACE_DOCUMENT_COUNT,
-  MiB,
-} from "@/lib/documents.config";
-import { ProductPreview } from "./public-product-preview";
 
 const photos = {
   conference: "/utsav-conference.webp",
@@ -105,9 +97,9 @@ const heroSlides = [
 ] as const;
 
 const navItems = [
-  ["Platform", "/features"],
-  ["Solutions", "/solutions"],
-  ["Pricing", "/pricing"],
+  ["How it works", "/features"],
+  ["Event types", "/solutions"],
+  ["Cost estimate", "/pricing"],
   ["About", "/about"],
   ["Contact", "/contact"],
 ] as const;
@@ -151,12 +143,14 @@ function CTA({
   children: ReactNode;
   secondary?: boolean;
 }) {
-  const { data } = authClient.useSession(),
-    hi = useHindi();
-  if (data?.user && to === "/signup")
+  const { data } = authClient.useSession();
+  if (to === "/signup")
     return (
-      <a className="v2-button v2-button-primary" href="/login?continue=1">
-        {hi ? "मेरा खाता" : "My account"} <ArrowUpRight size={17} />
+      <a
+        className={`v2-button ${secondary ? "v2-button-quiet" : "v2-button-primary"}`}
+        href={data?.user ? "/client" : "/client?signup=1"}
+      >
+        {children} {!secondary && <ArrowUpRight size={17} aria-hidden="true" />}
       </a>
     );
   return (
@@ -287,18 +281,15 @@ export function PublicFooter() {
           <Brand />
           <p>
             {t(
-              "One workspace for planning, coordinating and delivering events. Rooted in India, built for the people behind every gathering.",
+              "Event planning and coordination, from your first brief to the celebration. Rooted in India.",
             )}
           </p>
-          <span className="v2-footer-demo">
-            <span /> {t("Free early access")}
-          </span>
         </div>
         <div>
-          <h3>{t("Product")}</h3>
-          <Link to="/features">{t("Platform & features")}</Link>
+          <h3>{t("Plan your event")}</h3>
+          <Link to="/features">{t("How it works")}</Link>
           <Link to="/solutions">{t("Event solutions")}</Link>
-          <Link to="/pricing">{t("Pricing")}</Link>
+          <Link to="/pricing">{t("Cost estimate")}</Link>
           <a href="/client">{useHindi() ? "ग्राहक पोर्टल" : "Customer portal"}</a>
         </div>
         <div>
@@ -311,10 +302,10 @@ export function PublicFooter() {
           <h3>{t("Let's connect")}</h3>
           <ContactChannels />
           <p>
-            <MapPin size={16} aria-hidden="true" /> {t("Built for event teams across India")}
+            <MapPin size={16} aria-hidden="true" /> {t("Based in India")}
           </p>
           <Link to="/contact">
-            {t("Product and partnership enquiries")} <ArrowRight size={14} aria-hidden="true" />
+            {t("Event and partnership enquiries")} <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>
       </div>
@@ -461,100 +452,12 @@ function FooterCTA({ title = "Build your event plan." }: { title?: string }) {
         <div className="v2-cta-band">
           <div>
             <h2>{t(title ?? "")}</h2>
-            <p>{t("Start with sample data. No card required.")}</p>
+            <p>{t("Share your brief and review a personalised quotation before committing.")}</p>
           </div>
           <CTA to="/signup">{t("Plan your event")}</CTA>
         </div>
       </div>
     </section>
-  );
-}
-
-const coreFeatures = [
-  {
-    icon: CalendarDays,
-    name: "Events",
-    text: "Create event records, set dates, venues and budgets, and track event status.",
-  },
-  {
-    icon: ClipboardList,
-    name: "Planning & tasks",
-    text: "Assign owners and deadlines, follow task progress and resolve blockers.",
-  },
-  {
-    icon: Wallet,
-    name: "Finance",
-    text: "Record expenses and compare recorded costs against your event budget.",
-  },
-  {
-    icon: BriefcaseBusiness,
-    name: "Vendors",
-    text: "Keep vendor information and event-linked partnerships together.",
-  },
-  { icon: Users, name: "Workforce", text: "Coordinate team members, assignments and shifts." },
-  {
-    icon: Building2,
-    name: "Venues & resources",
-    text: "Organize venue details, resource bookings and availability.",
-  },
-  {
-    icon: Handshake,
-    name: "Sponsors",
-    text: "Maintain sponsor records and sponsorship relationships.",
-  },
-  {
-    icon: Radio,
-    name: "Live operations",
-    text: "Track incidents and operational status as events unfold.",
-  },
-  { icon: GraduationCap, name: "Workshops", text: "Create workshops and manage registrations." },
-  {
-    icon: FileText,
-    name: "Documents",
-    text: "Keep sample documents with the event they belong to.",
-  },
-  {
-    icon: ChartNoAxesCombined,
-    name: "Analytics & reports",
-    text: "Review event activity, budget and task progress using workspace data.",
-  },
-  {
-    icon: LockKeyhole,
-    name: "Workspace settings",
-    text: "Manage members and their workspace roles.",
-  },
-];
-
-function FeatureGrid({ open }: { open: (key: SampleKey) => void }) {
-  const t = useT();
-
-  return (
-    <div className="v2-feature-grid v2-feature-grid-all">
-      {coreFeatures.map(({ icon: Icon, name, text }) => {
-        const key = (
-          {
-            Events: "events",
-            "Planning & tasks": "planning",
-            Finance: "finance",
-            Vendors: "vendors",
-          } as Record<string, SampleKey>
-        )[name];
-        return (
-          <article className="v2-feature-card" key={name}>
-            <div className="v2-icon-box">
-              <Icon size={22} strokeWidth={1.7} aria-hidden="true" />
-            </div>
-            <h3>{t(name ?? "")}</h3>
-            <p>{t(text ?? "")}</p>
-            {key && (
-              <button type="button" className="v2-text-link u51-open" onClick={() => open(key)}>
-                {t("View preview")} · {t(name)} <ArrowRight size={15} aria-hidden="true" />
-              </button>
-            )}
-          </article>
-        );
-      })}
-    </div>
   );
 }
 
@@ -645,27 +548,27 @@ function EventCarousel() {
 const faqs = [
   [
     "Who is Utsav for?",
-    "Organizers, agencies and event crews who need one plan for tasks, suppliers and spending.",
+    "Anyone planning a wedding, celebration, corporate event, festival or gathering. Share your requirements so Utsav can assess the arrangements.",
   ],
   [
-    "Does early access cost anything?",
-    "Early access costs ₹0. A waitlist request never authorizes a payment.",
+    "How much will my event cost?",
+    "Every event is different. The estimate calculator helps allocate your budget; your actual quotation depends on the agreed scope, availability, guest count and location.",
   ],
   [
-    "Can teams store event files?",
-    "Yes. Check file and storage limits in Documents. Use sample files without personal or confidential information.",
+    "Do I have to pay to submit a request?",
+    "No. Submitting a brief and reviewing a quotation does not transfer money or reserve services.",
   ],
   [
-    "How do I access the workspace?",
-    "Create an account and a workspace, or sign in with your existing account. The application uses workspace membership and role checks to determine access.",
+    "How do I track my event?",
+    "Sign in to your customer account to see your own quotations, arrangements, messages and installment schedule.",
   ],
   [
-    "Can a team member see another organization's data?",
-    "The platform is designed for separate organization workspaces. Access is checked on the server; only authorized workspace members should access their records.",
+    "Can I request changes to my quotation?",
+    "Yes. Review the itemised quotation and request changes before accepting it.",
   ],
   [
-    "Can I use Utsav for an actual paid event?",
-    "This release is intended for evaluation with sample data. It does not offer a commercial subscription, uptime guarantee or finalized support process.",
+    "When is my event confirmed?",
+    "A request or accepted quotation is not a confirmed booking. Utsav must confirm the agreed arrangements. The current checkout is a simulation; it does not collect actual money.",
   ],
 ] as const;
 function FAQ({ pricing = false }: { pricing?: boolean }) {
@@ -677,7 +580,7 @@ function FAQ({ pricing = false }: { pricing?: boolean }) {
         <div>
           <Eyebrow>{t("Frequently asked questions")}</Eyebrow>
           <h2>{t("Before you get started.")}</h2>
-          <p>{t("Learn how workspace access and storage work.")}</p>
+          <p>{t("Learn how event requests, quotations and arrangements work.")}</p>
           <Link to="/contact" className="v2-text-link">
             {t("Ask a question")} <ArrowRight size={16} aria-hidden="true" />
           </Link>
@@ -698,137 +601,170 @@ function FAQ({ pricing = false }: { pricing?: boolean }) {
   );
 }
 
+const serviceCards = [
+  {
+    icon: CalendarDays,
+    title: "Venue & scheduling",
+    text: "Find suitable spaces and coordinate the event timeline, subject to availability.",
+  },
+  {
+    icon: Handshake,
+    title: "Catering & hospitality",
+    text: "Plan menus, guest requirements and catering arrangements.",
+  },
+  {
+    icon: BriefcaseBusiness,
+    title: "Decor & production",
+    text: "Coordinate decor, lighting, stage and sound requirements.",
+  },
+  {
+    icon: Users,
+    title: "Entertainment & staffing",
+    text: "Arrange performers, event staff and on-site coordination.",
+  },
+  {
+    icon: Radio,
+    title: "Photography & videography",
+    text: "Coordinate coverage and delivery expectations with the selected providers.",
+  },
+  {
+    icon: Wallet,
+    title: "Budget & quotation",
+    text: "Receive an itemised quotation and review your agreed installment schedule.",
+  },
+];
+function ServicesGrid() {
+  const t = useT();
+  return (
+    <div className="v2-feature-grid v2-feature-grid-all">
+      {serviceCards.map(({ icon: Icon, title, text }) => (
+        <article key={title} className="v2-feature-card">
+          <div className="v2-icon-box">
+            <Icon size={23} aria-hidden="true" />
+          </div>
+          <h3>{t(title)}</h3>
+          <p>{t(text)}</p>
+        </article>
+      ))}
+    </div>
+  );
+}
+const customerSteps = [
+  ["Share your event brief", "Tell us the occasion, date, city, guests, services and budget."],
+  [
+    "Review your quotation",
+    "Get an itemised proposal. Request changes or accept the agreed scope.",
+  ],
+  [
+    "Follow arrangements",
+    "Utsav coordinates the services and shares progress in your private account.",
+  ],
+  [
+    "Review updates & completion",
+    "Follow your installment schedule, messages and shared reports as the event progresses.",
+  ],
+] as const;
+function CustomerProcess() {
+  const t = useT();
+  return (
+    <section className="v2-section v2-section-tint">
+      <div className="v2-container">
+        <SectionHeading eyebrow={t("How it works")} title="Your journey, step by step." />
+        <div className="v2-workflow">
+          {customerSteps.map(([title, text], i) => (
+            <article key={title} className="v2-feature-card">
+              <span className="v2-icon-box">{i + 1}</span>
+              <h3>{t(title)}</h3>
+              <p>{t(text)}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 export function PublicHome() {
   const t = useT();
-
   return (
     <PublicFrame>
       <section className="v2-hero">
         <div className="v2-container v2-hero-grid">
           <div className="v2-hero-copy">
             <Greeting />
-            <Eyebrow>{t("Event management software · संकल्प से उत्सव तक")}</Eyebrow>
+            <Eyebrow>{t("Event planning & coordination · India")}</Eyebrow>
             <h1>
-              {t("Every event.")}
+              {t("Your occasion.")}
               <br />
-              {t("Every detail.")}
+              {t("Our planning.")}
               <br />
-              <em>{t("One workspace.")}</em>
+              <em>{t("Your celebration.")}</em>
             </h1>
             <p className="v2-hero-lead">
               {t(
-                "Assign tasks, confirm vendors and track spending in rupees. On event day, see what’s ready and who’s handling the rest.",
+                "From weddings and celebrations to corporate events, share your requirements and budget. Utsav coordinates the agreed arrangements while you stay informed.",
               )}
             </p>
             <div className="v2-actions">
               <CTA to="/signup">{t("Plan your event")}</CTA>
-              <CTA to="/features" secondary>
-                {t("Explore the platform")} <ArrowRight size={16} aria-hidden="true" />
+              <CTA to="/pricing" secondary>
+                {t("Estimate your budget")} <ArrowRight size={16} />
               </CTA>
             </div>
-            <p className="mt-3 text-sm"><a href="/client" className="underline underline-offset-4">{useHindi() ? "अपना इवेंट आयोजित करना चाहते हैं? ग्राहक पोर्टल" : "Planning your own event? Request an event"}</a></p>
             <p className="v2-hero-note">
-              <CheckCircle2 size={16} aria-hidden="true" /> {t("Early access · No card required.")}
+              <CheckCircle2 size={16} aria-hidden="true" />
+              {t("No charge to submit an event brief.")}
             </p>
           </div>
-          <div className="v2-hero-product">
-            <ProductPreview compact />
+          <div className="v2-hero-product u641-hero-photo">
+            <img
+              src={photos.wedding}
+              alt={t("Indian wedding celebration venue")}
+              width={831}
+              height={465}
+              fetchPriority="high"
+            />
+            <div>
+              <strong>{t("From vision to celebration")}</strong>
+              <small>{t("Venue · Catering · Decor · Coordination")}</small>
+            </div>
           </div>
         </div>
       </section>
       <section className="v2-benefit-strip">
         <div className="v2-container">
           {[
-            {
-              icon: LayoutGrid,
-              title: "One connected workspace",
-              info: "Events, tasks and records together",
-            },
-            {
-              icon: ShieldCheck,
-              title: "Organization-based access",
-              info: "Role-restricted workspace data",
-            },
-            { icon: Wallet, title: "Budget visibility", info: "Plan and track costs in INR" },
+            { icon: ClipboardList, title: "One event brief", info: "Tell us what you need" },
+            { icon: Wallet, title: "Personalised quotation", info: "Review costs and scope" },
+            { icon: ShieldCheck, title: "Private customer portal", info: "Follow your own event" },
           ].map(({ icon: Icon, title, info }) => (
             <div key={title}>
-              <Icon aria-hidden="true" size={25} strokeWidth={1.7} />
+              <Icon size={25} aria-hidden="true" />
               <span>
-                <strong>{t(title ?? "")}</strong>
-                <small>{t(info ?? "")}</small>
+                <strong>{t(title)}</strong>
+                <small>{t(info)}</small>
               </span>
             </div>
           ))}
         </div>
       </section>
-      <Budget />
-      <Gallery />
+      <CustomerProcess />
+      <section className="v2-section">
+        <div className="v2-container">
+          <SectionHeading
+            eyebrow={t("Our services")}
+            title="Plan the details that matter."
+            text="Choose the services you need in your event brief."
+          />
+          <ServicesGrid />
+        </div>
+      </section>
       <section className="v2-section u51-checklists">
         <div className="v2-container">
+          <SectionHeading title="For every kind of gathering." />
           <EventCarousel />
         </div>
       </section>
-      <section className="v5-trust">
-        <div className="v2-container">
-          <ShieldCheck size={36} />
-          <div>
-            <h2>{t("Choose who can work on your event.")}</h2>
-            <p>
-              {t(
-                "Members see their workspace. Roles control what they can change. Use sample records during early access.",
-              )}
-            </p>
-          </div>
-          <Link to="/privacy">{t("How access works")} →</Link>
-        </div>
-      </section>
-      <FAQ />
-      <FooterCTA title="Plan your first event in rupees." />
-    </PublicFrame>
-  );
-}
-
-function FeaturesPage() {
-  const [view, choose] = useState<SampleKey>("events");
-  function open(key: SampleKey) {
-    choose(key);
-    document.getElementById("preview-" + key)?.focus({ preventScroll: true });
-    document
-      .getElementById("workspace-screens")
-      ?.scrollIntoView({
-        block: "start",
-        behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
-          ? "instant"
-          : "smooth",
-      });
-  }
-  const t = useT();
-
-  return (
-    <PublicFrame active="Platform">
-      <PageIntro
-        eyebrow={t("Utsav platform")}
-        title={t("From the first booking to showtime.")}
-        description={t(
-          "Plan, organize, deliver and review events using connected operational records.",
-        )}
-      >
-        <CTA to="/signup">{t("Plan your event")}</CTA>
-      </PageIntro>
-      <ModuleTour view={view} choose={choose} />{" "}
       <section className="v2-section v2-section-tint">
-        <div className="v2-container">
-          <SectionHeading
-            eyebrow={t("Platform capabilities")}
-            title={t("Everything behind a well-run event.")}
-            text={t(
-              "Each module provides a focused place for the team to work without losing the broader context.",
-            )}
-          />
-          <FeatureGrid open={open} />
-        </div>
-      </section>
-      <section className="v2-section">
         <div className="v2-container v2-story-grid">
           <img
             className="v2-story-photo"
@@ -837,23 +773,75 @@ function FeaturesPage() {
             height={821}
             loading="lazy"
             decoding="async"
-            alt={t("Event venue being prepared for guests")}
+            alt={t("A thoughtfully prepared event venue")}
           />
           <div>
-            <Eyebrow>{t("Made for operational teams")}</Eyebrow>
-            <h2>{t("Less searching. More coordination.")}</h2>
+            <Eyebrow>{t("Budget with clarity")}</Eyebrow>
+            <h2>{t("Start with a budget that works for you.")}</h2>
             <p>
               {t(
-                "Keep schedules, expenses and event files in a single shared place rather than passing separate spreadsheets and messages between team members.",
+                "Explore how your budget could be divided across venue, catering, decor and more. Send the estimate with your brief for a tailored quotation.",
               )}
             </p>
-            <CTA to="/solutions" secondary>
-              {t("See event workflows")} <ArrowRight size={16} aria-hidden="true" />
+            <CTA to="/pricing" secondary>
+              {t("Estimate your budget")} <ArrowRight size={16} />
             </CTA>
           </div>
         </div>
       </section>
-      <FooterCTA title="Set up your first task board." />
+      <FAQ />
+      <FooterCTA title="Ready to plan your event?" />
+    </PublicFrame>
+  );
+}
+function FeaturesPage() {
+  const t = useT();
+  return (
+    <PublicFrame active="How it works">
+      <PageIntro
+        eyebrow={t("How it works")}
+        title="You celebrate. We coordinate."
+        description={t(
+          "A single journey from event requirements to an agreed quotation and coordinated arrangements. Your account keeps you informed without exposing internal operations.",
+        )}
+      >
+        <CTA to="/signup">{t("Plan your event")}</CTA>
+      </PageIntro>
+      <CustomerProcess />
+      <section className="v2-section">
+        <div className="v2-container">
+          <SectionHeading
+            eyebrow={t("Our services")}
+            title="Your event, your requirements."
+            text="Tell us what to arrange; the quotation will define the agreed scope."
+          />
+          <ServicesGrid />
+        </div>
+      </section>
+      <section className="v2-section v2-section-tint">
+        <div className="v2-container v2-story-grid">
+          <img
+            className="v2-story-photo"
+            src={photos.conference}
+            width={831}
+            height={465}
+            loading="lazy"
+            alt={t("Professional conference in India")}
+          />
+          <div>
+            <Eyebrow>{t("Your account")}</Eyebrow>
+            <h2>{t("Know what happens next.")}</h2>
+            <p>
+              {t(
+                "Review your own quotation, track arrangements, view installment information and communicate with Utsav. Supplier purchase costs and staff assignments stay internal.",
+              )}
+            </p>
+            <CTA to="/signup">{t("Plan your event")}</CTA>
+          </div>
+        </div>
+      </section>
+      <FAQ />
+      <FooterCTA title="Share your event brief." />
     </PublicFrame>
   );
 }
@@ -863,8 +851,8 @@ const solutionCards = [
     image: photos.conference,
     alt: "Conference audience and staging",
     title: "Corporate events & conferences",
-    text: "Connect event briefs, session planning, venue logistics and production deadlines.",
-    parts: ["Events & planning", "Vendors", "Finance"],
+    text: "Coordinate venue, stage, speakers, catering and guest logistics for a professional gathering.",
+    parts: ["Venue & scheduling", "Catering & hospitality", "Decor & production"],
     width: 831,
     height: 465,
   },
@@ -872,8 +860,8 @@ const solutionCards = [
     image: photos.wedding,
     alt: "Indian wedding preparations",
     title: "Weddings & celebrations",
-    text: "Keep vendor records, event budget, venue details and team assignments together.",
-    parts: ["Vendors", "Expenses", "Documents"],
+    text: "Plan a celebration around your guest count, occasion, budget and preferences.",
+    parts: ["Venue & scheduling", "Catering & hospitality", "Photography & videography"],
     width: 831,
     height: 465,
   },
@@ -881,8 +869,8 @@ const solutionCards = [
     image: photos.garba,
     alt: "Indian cultural gathering",
     title: "Festivals & live experiences",
-    text: "Follow resource bookings, workforce shifts and on-site incident status.",
-    parts: ["Live operations", "Workforce", "Venues"],
+    text: "Plan a lively gathering with production, entertainment, staffing and site arrangements.",
+    parts: ["Decor & production", "Entertainment & staffing", "Venue & scheduling"],
     width: 1439,
     height: 810,
   },
@@ -890,8 +878,8 @@ const solutionCards = [
     image: photos.exhibition,
     alt: "Exhibition and trade show",
     title: "Exhibitions & trade shows",
-    text: "Organize exhibitors, sponsors, event timelines and shared resources.",
-    parts: ["Sponsors", "Planning", "Resources"],
+    text: "Coordinate exhibitors, setup schedules and venue requirements around the agreed scope.",
+    parts: ["Venue & scheduling", "Decor & production", "Entertainment & staffing"],
     width: 831,
     height: 466,
   },
@@ -899,8 +887,8 @@ const solutionCards = [
     image: photos.venue,
     alt: "Professionally arranged event venue",
     title: "Venues & gatherings",
-    text: "Reserve the venue, assign equipment and confirm the setup schedule.",
-    parts: ["Venues", "Resources", "Documents"],
+    text: "Find a space for a private or community gathering and plan the services around it.",
+    parts: ["Venue & scheduling", "Catering & hospitality", "Decor & production"],
     width: 1440,
     height: 821,
   },
@@ -916,12 +904,12 @@ export function SolutionsPage({
   const setActive = pick ?? update;
   const card = solutionCards[active] ?? solutionCards[0]!;
   return (
-    <PublicFrame active="Solutions">
+    <PublicFrame active="Event types">
       <PageIntro
         eyebrow={t("Event solutions")}
         title={t("What are you planning?")}
         description={t(
-          "Choose an event below to see which tools your team can use, from venue booking to expense tracking.",
+          "Choose your occasion to explore typical arrangements. Tell Utsav which services you need in your brief.",
         )}
       >
         <CTA to="/signup">{t("Plan your event")}</CTA>
@@ -973,7 +961,7 @@ export function SolutionsPage({
               </ol>
             </div>
             <div>
-              <h4>{t("Explore these modules")}</h4>
+              <h4>{t("Typical services")}</h4>
               <ul>
                 {card.parts.map((part) => (
                   <li key={part}>
@@ -983,51 +971,13 @@ export function SolutionsPage({
                 ))}
               </ul>
               <Link to="/features" className="v2-text-link">
-                {t("View platform features")} <ArrowRight size={16} aria-hidden="true" />
+                {t("See how it works")} <ArrowRight size={16} aria-hidden="true" />
               </Link>
             </div>
           </article>
         </div>
       </section>
-      <section className="v2-section v2-section-tint">
-        <div className="v2-container">
-          <SectionHeading title={t("Designed for the teams behind the event.")} />
-          <div className="v2-audience-grid">
-            {[
-              {
-                icon: Radio,
-                title: "Production teams",
-                text: "Align schedules, crews and show-day operations.",
-              },
-              {
-                icon: Building2,
-                title: "In-house event teams",
-                text: "Connect stakeholder requests, event budgets and deadlines.",
-              },
-              {
-                icon: BriefcaseBusiness,
-                title: "Experiential agencies",
-                text: "Track creative partners, client events and delivery details.",
-              },
-              {
-                icon: Handshake,
-                title: "Venues & partners",
-                text: "Coordinate event records, spaces, bookings and resources.",
-              },
-            ].map(({ icon: Icon, title, text }) => (
-              <article className="v2-feature-card" key={title}>
-                <div className="v2-icon-box">
-                  <Icon size={22} aria-hidden="true" />
-                </div>
-                <h3>{t(title ?? "")}</h3>
-                <p>{t(text ?? "")}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-      <Journey />
-      <FooterCTA title="Bring your event team together." />
+      <FooterCTA title="Tell us about your occasion." />
     </PublicFrame>
   );
 }
@@ -1049,8 +999,8 @@ function AboutPage() {
           </p>
           <p>
             {hi
-              ? "उत्सव में काम, ज़िम्मेदारी और रुपये का हिसाब एक साथ रहता है। नमूना आयोजन से शुरुआत करें और हमें बताएँ कि आपकी टीम को किस चीज़ की ज़रूरत है।"
-              : "I built Utsav to keep the task, the person responsible and the cost in rupees together. Try a sample event and tell me where your team still has to reach for a spreadsheet."}
+              ? "उत्सव में अपनी ज़रूरतें बताएँ, कोटेशन देखें और आयोजन की तैयारी से जुड़े अपडेट एक जगह पाएँ।"
+              : "I built Utsav to make event planning clearer for customers and easier to coordinate behind the scenes. Start with an event brief and follow your quotation and arrangements in one place."}
           </p>
           <div className="v5-maker">
             {/^\/[a-z0-9_./-]+$/i.test(photo || "") && !photo.startsWith("//") ? (
@@ -1067,7 +1017,7 @@ function AboutPage() {
             )}
           </div>
           <Link className="v2-text-link" to="/contact">
-            {hi ? "अपना अनुभव बताएँ" : "Share your workflow"} →
+            {hi ? "अपना अनुभव बताएँ" : "Tell us about your event"} →
           </Link>
         </div>
         <img
@@ -1077,7 +1027,7 @@ function AboutPage() {
           height={960}
         />
       </section>
-      <FooterCTA title="Try Utsav with a sample event." />
+      <FooterCTA title="Plan your next celebration." />
     </PublicFrame>
   );
 }
@@ -1092,100 +1042,71 @@ export function PublicContentPage({ page }: { page: "features" | "solutions" | "
 }
 
 export function PricingPage() {
-  const hi = useHindi(),
-    t = useT();
+  const t = useT();
   return (
-    <PublicFrame active="Pricing">
+    <PublicFrame active="Cost estimate">
       <PageIntro
-        eyebrow={t("Pricing")}
-        title={hi ? "शुरुआत मुफ़्त है।" : "Start free during early access."}
-        description={
-          hi
-            ? "अभी कोई कार्ड या भुगतान ज़रूरी नहीं है। भविष्य की कीमतें अभी तय नहीं हैं।"
-            : "No card, automatic renewal or charges. Future subscription prices are still being decided."
-        }
-      />
-      <section className="v2-container v5-pricing">
-        <article>
-          <Eyebrow>{hi ? "आज उपलब्ध" : "Available today"}</Eyebrow>
-          <h2>
-            ₹0 <small>{hi ? "शुरुआती एक्सेस" : "early access"}</small>
-          </h2>
-          <p>
-            {hi
-              ? "नमूना आयोजनों के लिए टीम के साथ बजट, वेंडर और काम संभालें।"
-              : "Try the workspace with sample events, a shared task board, vendors and INR expense tracking."}
-          </p>
-          <ul className="u51-limits">
-            <li>
-              {WORKSPACE_DOCUMENT_BYTES / MiB} {hi ? "MB प्रति वर्कस्पेस" : "MB per workspace"}
-            </li>
-            <li>
-              {WORKSPACE_DOCUMENT_COUNT} {hi ? "फ़ाइलें तक" : "files maximum"}
-            </li>
-            <li>
-              {MAX_DOCUMENT_BYTES / MiB} {hi ? "MB प्रति फ़ाइल" : "MB per file"}
-            </li>
-          </ul>
-          <p>{hi ? "निजी फ़ाइलें अपलोड न करें।" : "Keep confidential files out of early access."}</p>
-          <CTA to="/signup">{t("Plan your event")}</CTA>
-        </article>
-        <div>
-          <Eyebrow>{hi ? "भविष्य की योजनाएँ" : "Planned subscriptions"}</Eyebrow>
-          {(["Team", "Studio"] as const).map((plan, i) => (
-            <article key={plan}>
-              <h3>{plan}</h3>
-              <p>
-                {hi
-                  ? i
-                    ? "कई ग्राहकों और आयोजनों की रिपोर्ट साथ देखना।"
-                    : "बार-बार होने वाले आयोजनों के लिए साझा टेम्पलेट।"
-                  : i
-                    ? "For agencies comparing costs across client events."
-                    : "For teams reusing task templates across repeat events."}
-              </p>
-              <a className="v2-text-link" href={"/contact?plan=" + plan}>
-                {hi ? plan + " की प्रतीक्षा सूची में जुड़ें" : "Join the " + plan + " waitlist"} →
-              </a>
+        eyebrow={t("Event cost estimate")}
+        title="Every event is different."
+        description={t(
+          "Build an indicative budget in rupees, then share your brief for a personalised quotation. Event costs depend on your requirements and availability, rather than a fixed package.",
+        )}
+      >
+        <CTA to="/signup">{t("Request a quotation")}</CTA>
+      </PageIntro>
+      <section className="v2-container v2-section">
+        <SectionHeading
+          title="What determines the cost?"
+          text="The final quotation lists the agreed services, applicable costs and exclusions."
+        />
+        <div className="v2-feature-grid">
+          {[
+            ["Guest count & venue", "Guest numbers, location, date and venue availability."],
+            [
+              "Services & scope",
+              "Catering, decor, production, photography, entertainment and staffing.",
+            ],
+            [
+              "Quotation & installments",
+              "Review the itemised quotation before accepting. Installments are arranged after your event is created.",
+            ],
+          ].map(([title, text]) => (
+            <article className="v2-feature-card" key={title}>
+              <h3>{t(title ?? "")}</h3>
+              <p>{t(text ?? "")}</p>
             </article>
           ))}
-          <small>
-            {hi
-              ? "प्रतीक्षा सूची से कोई सदस्यता शुरू नहीं होगी।"
-              : "Joining a waitlist does not start a subscription."}
-          </small>
+        </div>
+      </section>
+      <Budget />
+      <section className="v2-section">
+        <div className="v2-container">
+          <p className="v2-notice">
+            {t(
+              "The calculator is a planning estimate, not a market quote or guaranteed service price. Submitting your brief does not charge you or confirm a booking.",
+            )}
+          </p>
         </div>
       </section>
       <FAQ pricing />
+      <FooterCTA title="Request your personalised quotation." />
     </PublicFrame>
   );
 }
 const enquiryTypes = [
-  "Product walkthrough",
-  "Team & workspace enquiry",
+  "Event enquiry",
+  "Existing event support",
   "Partnership enquiry",
-  "Team waitlist",
-  "Studio waitlist",
-  "Technical support",
+  "Account support",
   "Other",
 ] as const;
 export function ContactPage() {
   const t = useT();
 
   const hi = useHindi();
-  const [category, selectCategory] = useState("Product walkthrough");
+  const [category, selectCategory] = useState("Event enquiry");
   const [custom, editMessage] = useState<string>();
-  useEffect(() => {
-    const selected = new URLSearchParams(location.search).get("plan");
-    if (selected === "Team" || selected === "Studio") selectCategory(selected + " waitlist");
-  }, []);
-  const plan =
-    category === "Team waitlist" ? "Team" : category === "Studio waitlist" ? "Studio" : "";
-  const suggestion = plan
-    ? hi
-      ? `कृपया मुझे Utsav ${plan} की प्रतीक्षा सूची में जोड़ें और योजना उपलब्ध होने पर ईमेल करें।`
-      : `Please add me to the Utsav ${plan} waitlist and email me when the plan is available.`
-    : "";
+  const suggestion = "";
   const [submitted, setSubmitted] = useState(false);
   // Focus the confirmation when React attaches it, not in a later passive effect.
   const focusConfirmation = useCallback((node: HTMLDivElement | null) => {
@@ -1240,7 +1161,7 @@ export function ContactPage() {
               <Eyebrow>{t("Contact Utsav")}</Eyebrow>
               <h1>{t("How can we help?")}</h1>
               <p className="v2-hero-lead">
-                {t("Ask about a feature, request a walkthrough or get help with your workspace.")}
+                {t("Ask about an event, a quotation, your account or working with Utsav.")}
               </p>
             </div>
             <div className="v2-contact-more">
@@ -1249,7 +1170,7 @@ export function ContactPage() {
                 <div>
                   <Mail aria-hidden="true" />
                   <span>
-                    <strong>{t("Product & team enquiries")}</strong>
+                    <strong>{t("Event enquiries")}</strong>
                     <small>{t("Your message goes to the Utsav team.")}</small>
                   </span>
                 </div>
@@ -1264,7 +1185,7 @@ export function ContactPage() {
                   <MapPin aria-hidden="true" />
                   <span>
                     <strong>{t("India")}</strong>
-                    <small>{t("Online support for teams across India")}</small>
+                    <small>{t("Contact us about arrangements in India")}</small>
                   </span>
                 </div>
               </div>
@@ -1399,7 +1320,7 @@ export function ContactPage() {
           </form>
         </div>
       </section>
-      <FooterCTA title={t("Prefer to explore the platform yourself?")} />
+      <FooterCTA title={t("Ready to submit your event brief?")} />
     </PublicFrame>
   );
 }
@@ -1407,8 +1328,14 @@ async function enterWorkspace() {
   const account = await getCurrentUser();
   if (!account) throw new Error("Unavailable");
   if (account.managedMode) {
-    if (account.platformRole === "PLATFORM_ADMIN") { location.replace("/admin"); return; }
-    if (!account.organizations.length) { location.replace("/client"); return; }
+    if (account.platformRole === "PLATFORM_ADMIN") {
+      location.replace("/admin");
+      return;
+    }
+    if (!account.organizations.length) {
+      location.replace("/client");
+      return;
+    }
     await enterManagedWorkspace();
     location.replace("/app");
     return;
@@ -1456,7 +1383,6 @@ function AccountLinks({ footer = false }: { footer?: boolean }) {
     { data } = authClient.useSession();
   return data?.user ? (
     <>
-      {!data.session?.activeOrganizationId && <a className={footer ? "" : "v2-login-link"} href="/client">{hi ? "मेरे इवेंट" : "My event requests"}</a>}
       <a className={footer ? "" : "v2-button v2-button-primary"} href="/login?continue=1">
         {hi ? "मेरा खाता" : "My account"}
       </a>
@@ -1666,7 +1592,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
       <div className="v2-auth-layout">
         <section className="v2-auth-panel">
           <div className="v5-auth">
-            <Eyebrow>{signup ? l("Free early access", "शुरुआती एक्सेस मुफ़्त") : "Utsav"}</Eyebrow>
+            <Eyebrow>{signup ? l("Create an account", "खाता बनाएँ") : "Utsav"}</Eyebrow>
             <h1>{heading}</h1>
             {draft && !recovery && (
               <p>
@@ -1715,7 +1641,8 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
                     {signup && (
                       <>
                         {" "}
-                        · <a href="/login?continue=1">{l("Continue to account", "अपने खाते में जाएँ")}</a>
+                        ·{" "}
+                        <a href="/login?continue=1">{l("Continue to account", "अपने खाते में जाएँ")}</a>
                       </>
                     )}
                   </p>
@@ -1852,7 +1779,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
             {signup && (
               <small>
                 {l(
-                  "For evaluation with sample data. Keep private client files out of early access.",
+                  "Keep sensitive personal and banking information out of event requests.",
                   "नमूना डेटा से आज़माएँ। निजी दस्तावेज़ अपलोड न करें।",
                 )}
               </small>
@@ -1871,19 +1798,19 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
           <div>
             <Eyebrow>{t("From vision to celebration")}</Eyebrow>
             <h2>{t("Keep the details connected.")}</h2>
-            <p className="mt-3">{t("One workspace for the teams behind every gathering.")}</p>
+            <p className="mt-3">{t("A private place for your event quotations and updates.")}</p>
           </div>
           <ul>
             <li>
-              <CheckCircle2 size={20} aria-hidden="true" />{" "}
-              {t("Plan events, tasks and responsibilities")}
+              <CheckCircle2 size={20} aria-hidden="true" /> {t("Share your event requirements")}
             </li>
             <li>
               <CheckCircle2 size={20} aria-hidden="true" />{" "}
-              {t("Track vendors, expenses and operational records")}
+              {t("Review your quotation and arrangements")}
             </li>
             <li>
-              <CheckCircle2 size={20} aria-hidden="true" /> {t("Review your plan before event day")}
+              <CheckCircle2 size={20} aria-hidden="true" />{" "}
+              {t("Follow event updates before the big day")}
             </li>
           </ul>
         </aside>

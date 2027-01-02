@@ -1,3 +1,4 @@
+import type { RequestStage } from "./client-journey";
 import { targetAgencySlug, managedModeEnabled, managedAgencySlug } from "./managed-access";
 import { recordClientActivity } from "./client-communication.server";
 import { clientServicesEnabled, seedClientServices } from "./client-services.server";
@@ -105,16 +106,38 @@ async function scoped(tx: Tx, agency: Agency, requestId: string) {
   if (!row) throw new Error("Request not found.");
   return row;
 }
-export async function agencyList(agency: Agency, page: number) {
+export async function agencyList(
+  agency: Agency,
+  page: number,
+  search = "",
+  stage: RequestStage = "ALL",
+  requestId?: string,
+) {
   requireClientWorkflow();
   const db = getPrisma();
-  const [org, items] = await Promise.all([
+  const where: Prisma.ClientRequestWhereInput = {
+    organizationId: agency.organizationId,
+    ...(requestId ? { id: requestId } : {}),
+    ...(stage !== "ALL" ? { status: stage } : {}),
+    ...(search
+      ? {
+          OR: [
+            { title: { contains: search, mode: "insensitive" } },
+            { city: { contains: search, mode: "insensitive" } },
+            { eventType: { contains: search, mode: "insensitive" } },
+            { customer: { name: { contains: search, mode: "insensitive" } } },
+            { customer: { email: { contains: search, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
+  const [org, items, count] = await Promise.all([
     db.organization.findUniqueOrThrow({
       where: { id: agency.organizationId },
       select: { name: true, slug: true, clientIntake: { select: { enabled: true } } },
     }),
     db.clientRequest.findMany({
-      where: { organizationId: agency.organizationId },
+      where,
       select: {
         ...requestSelect,
         customer: { select: { name: true, email: true, emailVerified: true } },
@@ -123,8 +146,10 @@ export async function agencyList(agency: Agency, page: number) {
       skip: page * PAGE_SIZE,
       take: PAGE_SIZE + 1,
     }),
+    db.clientRequest.count({ where }),
   ]);
   return {
+    count,
     name: org.name,
     slug: org.slug,
     intakeEnabled: org.clientIntake?.enabled ?? false,

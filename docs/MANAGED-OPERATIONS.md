@@ -38,3 +38,25 @@ may download a file through an ownership-checked server function. Existing priva
 documents are not automatically shared. Withdrawal stops future access but cannot
 recall downloaded copies. This is a manual publish workflow, not automatic financial
 report generation or payment processing. No email or WhatsApp delivery is added.
+
+## V6.4.1 — customer journey and operation queue
+
+- Public navigation describes managed event services. The existing /pricing URL
+  now offers an indicative budget allocation and event-specific quotation request,
+  not a subscription or a posted service price.
+- A first-time customer starts with the event brief; later visits show their own
+  requests. Detail sections appear as the request reaches a relevant stage.
+  Quote acceptance is not booking confirmation.
+- Approved managers and administrators enter the request queue. Search and stage
+  filtering are server-side and organization-scoped. An opened request is fetched
+  separately so changing its stage does not close the detail view.
+- The internal workspace is separate from platform administration and the
+  customer account. Staff publish only appropriate updates, service progress and
+  explicitly shared files. The customer's access remains limited to their own
+  event records.
+- Booking installments retain the existing feature flags. Practice checkout is
+  clearly a simulation: simulated receipts are not proof of payment, and
+  simulations cannot alter the actual balance or confirm a booking. Older QR
+  links remain supported.
+- No schema migration, organization rename, membership changes or new payment
+  provider is required for this presentation and workflow correction.

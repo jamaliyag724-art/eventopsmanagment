@@ -1,4 +1,4 @@
-import {readBudget,discardBudget,budgetNotes,eventKinds} from "@/lib/budget-draft";
+import { readBudget, discardBudget, budgetNotes, eventKinds } from "@/lib/budget-draft";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { workspaceQueryKeys } from "@/lib/workspace-query-keys";
@@ -79,7 +79,9 @@ const AnalyticsWorkspace = lazy(() =>
   import("./modules/project-pages").then((m) => ({ default: m.AnalyticsWorkspace })),
 );
 
-const ClientRequestsWorkspace = lazy(() => import("./modules/client-requests").then(m => ({ default: m.ClientRequestsWorkspace })));
+const ClientRequestsWorkspace = lazy(() =>
+  import("./modules/client-requests").then((m) => ({ default: m.ClientRequestsWorkspace })),
+);
 
 function WorkspaceSectionSkeleton() {
   return (
@@ -141,6 +143,7 @@ export function AppShell({
       >
         <Topbar
           title={title}
+          hideSearch={module === "clients"}
           user={user}
           search={search}
           setSearch={setSearch}
@@ -158,7 +161,12 @@ export function AppShell({
             ) : module === "overview" ? (
               <Overview search={search} organizationId={orgId} userId={user.id} />
             ) : module === "clients" ? (
-              <ClientRequestsWorkspace organizationId={orgId} userId={user.id} role={user.organizationRole} search={search} />
+              <ClientRequestsWorkspace
+                organizationId={orgId}
+                userId={user.id}
+                role={user.organizationRole}
+                search={search}
+              />
             ) : module === "planning" ? (
               <ModuleWorkspace
                 module={module}
@@ -349,17 +357,68 @@ function Overview({
   return (
     <div className="space-y-7">
       <section className="u3-overview">
-<div><p className="u3-date">{formatToday()}</p>
-<h1>{metrics?.totalEvents===0?"Plan your first event":"Workspace overview"}</h1>
-<p>{loading?"Loading your workspace…":loadError?"Workspace data is unavailable.":metrics?.totalEvents===0?"Create an event, then add tasks, vendors and a budget. Use sample data during early access.":metrics?.totalTasks ? metrics.doneTasks+" of "+metrics.totalTasks+" tasks complete across your events.":"Open Planning to add tasks and assign responsibilities."}</p>
-<div className="u3-shortcuts"><NewEventDialog onCreated={loadOverview}/>
-<Link to="/app/$module" params={{module:"planning"}}>Planning</Link>
-<Link to="/app/$module" params={{module:"finance"}}>Finance</Link>
-<Link to="/app/$module" params={{module:"documents"}}>Documents</Link></div></div>
-{metrics&&metrics.totalTasks>0&&<div className="u3-completion"><strong>{completionRate}%</strong>Tasks complete<progress value={completionRate} max={100} aria-label="Tasks complete"/></div>}
-</section>
-{metrics&&<details className="i-guide" open={!metrics.totalEvents}><summary>Getting started · {Number(metrics.totalEvents>0)+Number(metrics.totalTasks>0)} of 2 milestones</summary><div>{[["events","Create your event",metrics.totalEvents],["planning","Assign your first task",metrics.totalTasks]].map(([module,label,count])=><Link key={String(module)} to="/app/$module" params={{module:String(module)}}>{count?"✓":"○"} {label} →</Link>)}<Link to="/app/$module" params={{module:"finance"}}>Review your expenses →</Link><Link to="/app/$module" params={{module:"settings"}}>Team settings →</Link></div></details>}
-{loadError && (
+        <div>
+          <p className="u3-date">{formatToday()}</p>
+          <h1>{metrics?.totalEvents === 0 ? "Plan your first event" : "Workspace overview"}</h1>
+          <p>
+            {loading
+              ? "Loading your workspace…"
+              : loadError
+                ? "Workspace data is unavailable."
+                : metrics?.totalEvents === 0
+                  ? "Review client requests or create an internal event, then coordinate tasks, vendors and budget."
+                  : metrics?.totalTasks
+                    ? metrics.doneTasks +
+                      " of " +
+                      metrics.totalTasks +
+                      " tasks complete across your events."
+                    : "Open Planning to add tasks and assign responsibilities."}
+          </p>
+          <div className="u3-shortcuts">
+            <NewEventDialog onCreated={loadOverview} />
+            <Link to="/app/$module" params={{ module: "planning" }}>
+              Planning
+            </Link>
+            <Link to="/app/$module" params={{ module: "finance" }}>
+              Finance
+            </Link>
+            <Link to="/app/$module" params={{ module: "documents" }}>
+              Documents
+            </Link>
+          </div>
+        </div>
+        {metrics && metrics.totalTasks > 0 && (
+          <div className="u3-completion">
+            <strong>{completionRate}%</strong>Tasks complete
+            <progress value={completionRate} max={100} aria-label="Tasks complete" />
+          </div>
+        )}
+      </section>
+      {metrics && (
+        <details className="i-guide" open={!metrics.totalEvents}>
+          <summary>
+            Getting started · {Number(metrics.totalEvents > 0) + Number(metrics.totalTasks > 0)} of
+            2 milestones
+          </summary>
+          <div>
+            {[
+              ["events", "Create your event", metrics.totalEvents],
+              ["planning", "Assign your first task", metrics.totalTasks],
+            ].map(([module, label, count]) => (
+              <Link key={String(module)} to="/app/$module" params={{ module: String(module) }}>
+                {count ? "✓" : "○"} {label} →
+              </Link>
+            ))}
+            <Link to="/app/$module" params={{ module: "finance" }}>
+              Review your expenses →
+            </Link>
+            <Link to="/app/$module" params={{ module: "settings" }}>
+              Team settings →
+            </Link>
+          </div>
+        </details>
+      )}
+      {loadError && (
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
           <p className="font-semibold">Could not load live overview data</p>
           <p className="mt-1 text-muted-foreground">{loadError}</p>
@@ -403,7 +462,11 @@ function Overview({
         <Stat
           label="Actual expenses"
           value={loading || !metrics ? "—" : formatCompactINR(metrics?.actualExpenses ?? 0)}
-          delta={metrics ? `${metrics.budgetUtilization.toFixed(1)}% of event budget` : "Across all events"}
+          delta={
+            metrics
+              ? `${metrics.budgetUtilization.toFixed(1)}% of event budget`
+              : "Across all events"
+          }
           icon={Wallet}
           tone="accent"
         />
@@ -779,15 +842,23 @@ function NewEventDialog({
   const [city, setCity] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const [draft,setDraft]=useState<ReturnType<typeof readBudget>>(null)
-  const withOverview=Boolean(onCreated)
-  useEffect(()=>{
-    if(!withOverview)return
-    const saved=readBudget()
-    if(saved){setDraft(saved);setType(saved.eventType);setCity(saved.city);setOpen(true)}
-  },[withOverview])
+  const [draft, setDraft] = useState<ReturnType<typeof readBudget>>(null);
+  const withOverview = Boolean(onCreated);
+  useEffect(() => {
+    if (!withOverview) return;
+    const saved = readBudget();
+    if (saved) {
+      setDraft(saved);
+      setType(saved.eventType);
+      setCity(saved.city);
+      setOpen(true);
+    }
+  }, [withOverview]);
   const resetForm = () => {
-    if(draft){discardBudget();setDraft(null)}
+    if (draft) {
+      discardBudget();
+      setDraft(null);
+    }
     setName("");
     setDate("");
     setType("Conference");
@@ -809,7 +880,7 @@ function NewEventDialog({
           startAt: new Date(`${date}T12:00:00+05:30`).toISOString(),
           timezone: "Asia/Kolkata",
           city: city.trim(),
-          ...(draft?{budget:draft.total,description:budgetNotes(draft)}:{}),
+          ...(draft ? { budget: draft.total, description: budgetNotes(draft) } : {}),
         },
       });
 
@@ -848,7 +919,13 @@ function NewEventDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {draft&&<aside className="rounded-lg bg-muted p-3 text-sm"><b>Proposed budget · ₹{draft.total.toLocaleString("en-IN")}</b><p>{budgetNotes(draft)}</p><small>This split will be saved as event notes. No expenses will be posted.</small></aside>}
+        {draft && (
+          <aside className="rounded-lg bg-muted p-3 text-sm">
+            <b>Proposed budget · ₹{draft.total.toLocaleString("en-IN")}</b>
+            <p>{budgetNotes(draft)}</p>
+            <small>This split will be saved as event notes. No expenses will be posted.</small>
+          </aside>
+        )}
         <div className="grid gap-4 py-3">
           <label className="grid gap-1.5 text-xs font-medium">
             Event name
@@ -872,13 +949,11 @@ function NewEventDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {[...eventKinds, "Gala dinner", "Company meeting", "Partner forum"].map(
-                  (item) => (
-                    <SelectItem value={item} key={item}>
-                      {item}
-                    </SelectItem>
-                  ),
-                )}
+                {[...eventKinds, "Gala dinner", "Company meeting", "Partner forum"].map((item) => (
+                  <SelectItem value={item} key={item}>
+                    {item}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </label>
@@ -894,8 +969,15 @@ function NewEventDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => {resetForm();setOpen(false)}} disabled={saving}>
-            {draft?"Discard draft":"Cancel"}
+          <Button
+            variant="outline"
+            onClick={() => {
+              resetForm();
+              setOpen(false);
+            }}
+            disabled={saving}
+          >
+            {draft ? "Discard draft" : "Cancel"}
           </Button>
           <Button onClick={create} disabled={saving}>
             {saving ? "Saving..." : "Create event"}

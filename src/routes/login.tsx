@@ -6,9 +6,9 @@ export const Route = createFileRoute("/login")({
     meta: [
       { name: "robots", content: "noindex, nofollow" },
       { title: "Sign In | Utsav" },
-      { name: "description", content: "Enter the Utsav sample workspace experience." },
+      { name: "description", content: "Sign in to your Utsav account." },
       { property: "og:title", content: "Sign In | Utsav" },
-      { property: "og:description", content: "Continue to the Utsav workspace preview." },
+      { property: "og:description", content: "Access your event requests and updates." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

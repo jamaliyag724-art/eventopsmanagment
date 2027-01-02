@@ -400,7 +400,13 @@ export function AdminOverviewV2({
   );
 }
 
-export function AdminFinanceV2({ userId }: { userId: string }) {
+export function AdminFinanceV2({
+  userId,
+  managedMode = false,
+}: {
+  userId: string;
+  managedMode?: boolean;
+}) {
   const q = useQuery({
     queryKey: ["platform", userId, "finance-v2"],
     queryFn: () => getAdminFinance(),
@@ -528,13 +534,15 @@ export function AdminFinanceV2({ userId }: { userId: string }) {
                     rupees(r.amount),
                   ])}
                 />
-                <div className="rounded-lg bg-secondary/50 p-4">
-                  <h3 className="font-medium text-sm">Simulated billing</h3>
-                  <p className="mt-2 text-xl font-semibold">{rupees(d.demo.amount)}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {number(d.demo.count)} simulated transactions · no actual charges or revenue
-                  </p>
-                </div>
+                {!managedMode && (
+                  <div className="rounded-lg bg-secondary/50 p-4">
+                    <h3 className="font-medium text-sm">Simulated billing</h3>
+                    <p className="mt-2 text-xl font-semibold">{rupees(d.demo.amount)}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {number(d.demo.count)} simulated transactions · no actual charges or revenue
+                    </p>
+                  </div>
+                )}
               </section>
             </div>
             <Export
@@ -545,7 +553,9 @@ export function AdminFinanceV2({ userId }: { userId: string }) {
                 ["Paid expenses against those budgets", "PAID", "", d.paidAgainstBudget],
                 ...d.expenses.map((r) => ["Expenses", r.status, r.count, r.amount]),
                 ...d.sponsors.map((r) => ["Sponsorship", r.status, r.count, r.amount]),
-                ["Demo billing only", "SIMULATED", d.demo.count, d.demo.amount],
+                ...(!managedMode
+                  ? [["Legacy simulated billing", "SIMULATED", d.demo.count, d.demo.amount]]
+                  : []),
               ]}
             />
           </>

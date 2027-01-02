@@ -48,21 +48,23 @@ describe("Public V2 experience", () => {
     fireEvent.click(wedding);
     expect(wedding).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("heading", { name: "Weddings & celebrations" })).toBeInTheDocument();
-    expect(screen.getByText("Expenses")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("article")).getByText("Photography & videography"),
+    ).toBeInTheDocument();
   });
-  it("does not present simulated plans as real paid subscriptions", () => {
+  it("offers a per-event estimate and quotation rather than subscription plans", () => {
     render(<PricingPage />);
-    expect(screen.getByText("Available today")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Plan your event" })[0]).toHaveAttribute(
+    expect(screen.getByRole("heading", { name: "Every event is different." })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Request a quotation with this budget" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(/Available today|Join the Team|Join the Studio|Yearly|early access/i),
+    ).toBeNull();
+    expect(screen.getByRole("link", { name: "Request a quotation" })).toHaveAttribute(
       "href",
-      "/signup",
+      "/client?signup=1",
     );
-    for (const plan of ["Team", "Studio"])
-      expect(screen.getByRole("link", { name: new RegExp("Join the " + plan) })).toHaveAttribute(
-        "href",
-        "/contact?plan=" + plan,
-      );
-    expect(screen.queryByText(/₹999|Yearly/)).toBeNull();
   });
   it("sends a categorized enquiry through the existing validated API", async () => {
     vi.mocked(submitContactEnquiry).mockResolvedValue({ success: true });
@@ -72,7 +74,7 @@ describe("Public V2 experience", () => {
       target: { value: "sample@example.com" },
     });
     fireEvent.change(screen.getByLabelText("Enquiry type"), {
-      target: { value: "Product walkthrough" },
+      target: { value: "Existing event support" },
     });
     fireEvent.change(screen.getByLabelText(/Your message/), {
       target: { value: "Please show the event workflow." },
@@ -85,7 +87,7 @@ describe("Public V2 experience", () => {
           email: "sample@example.com",
           company: "",
           phone: "",
-          message: "[Product walkthrough] Please show the event workflow.",
+          message: "[Existing event support] Please show the event workflow.",
           website: "",
         },
       }),
@@ -143,26 +145,18 @@ it("does not publish unconfigured contact channels", () => {
   }
 });
 
-it("switches between real workspace screenshots on Platform", () => {
+it("explains the managed journey without showing staff screens to public visitors", () => {
   render(<PublicContentPage page="features" />);
-  const tabs = screen.getByRole("group", { name: "Workspace screens" });
-  fireEvent.click(within(tabs).getByRole("button", { name: "Finance" }));
-  expect(screen.getByRole("table", { name: "Expenses" })).toHaveTextContent("Kite Audio");
-  const dialog = document.querySelector("dialog")!;
-  dialog.showModal = () => {
-    dialog.open = true;
-  };
-  fireEvent.click(screen.getByRole("button", { name: "Open full screen" }));
-  expect(screen.getByRole("img", { name: /Finance —/ })).toHaveAttribute("src", "/v5-finance.webp");
+  expect(screen.getByText("Share your event brief")).toBeVisible();
+  expect(screen.getByText("Review your quotation")).toBeVisible();
+  expect(screen.queryByRole("group", { name: "Workspace screens" })).toBeNull();
 });
-it("prefills a plan enquiry without starting a subscription", () => {
+it("legacy plan links open a general event enquiry without a subscription", () => {
   history.replaceState(null, "", "/contact?plan=Team");
   try {
     render(<ContactPage />);
-    expect(screen.getByLabelText("Enquiry type")).toHaveValue("Team waitlist");
-    expect(screen.getByLabelText(/Your message/)).toHaveValue(
-      "Please add me to the Utsav Team waitlist and email me when the plan is available.",
-    );
+    expect(screen.getByLabelText("Enquiry type")).toHaveValue("Event enquiry");
+    expect(screen.getByLabelText(/Your message/)).toHaveValue("");
   } finally {
     history.replaceState(null, "", "/");
   }

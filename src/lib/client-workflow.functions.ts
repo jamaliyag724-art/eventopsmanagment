@@ -11,6 +11,7 @@ import {
 } from "./tenant-context";
 import {
   agencySlug,
+  agencyListSchema,
   pageSchema,
   requestSchema,
   reviewSchema,
@@ -36,8 +37,10 @@ export const clientWorkflowOptions = createServerFn({ method: "GET" }).handler((
   payments: paymentOptions(),
 }));
 export const listClientRequests = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => pageSchema.parse(input))
-  .handler(async ({ data }) => workflow.agencyList(await agencyActor(), data.page));
+  .inputValidator((input: unknown) => agencyListSchema.parse(input))
+  .handler(async ({ data }) =>
+    workflow.agencyList(await agencyActor(), data.page, data.search, data.stage, data.requestId),
+  );
 export const changeClientIntake = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ enabled: z.boolean() }).parse(input))
   .handler(async ({ data }) => workflow.setIntake(await agencyActor(true), data.enabled));

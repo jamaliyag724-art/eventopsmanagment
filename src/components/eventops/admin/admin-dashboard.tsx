@@ -114,23 +114,25 @@ export function AdminDashboard({ user }: { user: CurrentUserContext }) {
                   {group.label}
                 </p>
                 <div className="space-y-1">
-                  {group.items.map(({ section: name, icon: Icon }) => (
-                    <button
-                      type="button"
-                      key={name}
-                      aria-current={section === name ? "page" : undefined}
-                      onClick={() => navigate(name)}
-                      className={cn(
-                        "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium transition-colors",
-                        section === name
-                          ? "bg-primary text-primary-foreground"
-                          : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                      )}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      {name}
-                    </button>
-                  ))}
+                  {group.items
+                    .filter((item) => !user.managedMode || item.section !== "Demo billing")
+                    .map(({ section: name, icon: Icon }) => (
+                      <button
+                        type="button"
+                        key={name}
+                        aria-current={section === name ? "page" : undefined}
+                        onClick={() => navigate(name)}
+                        className={cn(
+                          "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium transition-colors",
+                          section === name
+                            ? "bg-primary text-primary-foreground"
+                            : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                        )}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        {name}
+                      </button>
+                    ))}
                 </div>
               </div>
             ))}
@@ -185,6 +187,7 @@ export function AdminDashboard({ user }: { user: CurrentUserContext }) {
               >
                 {groups
                   .flatMap((group) => group.items)
+                  .filter((item) => !user.managedMode || item.section !== "Demo billing")
                   .map((item) => (
                     <option key={item.section}>{item.section}</option>
                   ))}
@@ -221,7 +224,13 @@ export function AdminDashboard({ user }: { user: CurrentUserContext }) {
           {section === "Event management" ? (
             <ManagedStaff userId={user.id} />
           ) : (
-            <RealAdmin search={search} userId={user.id} section={section} navigate={navigate} />
+            <RealAdmin
+              managedMode={!!user.managedMode}
+              search={search}
+              userId={user.id}
+              section={section}
+              navigate={navigate}
+            />
           )}
         </main>
       </div>

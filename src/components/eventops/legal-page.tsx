@@ -10,9 +10,9 @@ const pageContent: Record<
   { title: string; summary: string; sections: [string, string][] }
 > = {
   privacy: {
-    title: "Privacy during early access",
+    title: "Privacy information",
     summary:
-      "Use sample event records during early access. Keep private documents and sensitive personal data out of the workspace.",
+      "Only share information necessary to plan your event. Keep confidential documents and sensitive personal information out of this evaluation deployment.",
     sections: [
       [
         "Account and workspace data",
@@ -24,7 +24,7 @@ const pageContent: Record<
       ],
       [
         "Email and sign-in",
-        "When enabled, Resend processes email addresses and messages for recovery, verification and enquiry receipts. If you choose Google sign-in, Google shares basic account information with Utsav. A waitlist request includes permission to follow up about the selected plan.",
+        "When enabled, Resend processes email addresses and messages for recovery, verification and enquiry receipts. If you choose Google sign-in, Google shares basic account information with Utsav. Event enquiries are stored for follow-up.",
       ],
       [
         "Hosting and traffic",
@@ -41,17 +41,17 @@ const pageContent: Record<
     ],
   },
   terms: {
-    title: "Early access terms",
+    title: "Event request terms",
     summary:
-      "Early access is for evaluation with sample data. Keep independent records for any live event.",
+      "This deployment is for evaluation. Keep independent records and agree service terms separately for any live event.",
     sections: [
       [
         "Using Utsav",
         "Use a unique password and fictional event records. Do not attempt to access other workspaces, upload confidential files, or disrupt service.",
       ],
       [
-        "Access and waitlists",
-        "Early access is free. A waitlist request is stored as an enquiry so we can contact you about the selected plan. We do not collect payment details or start subscriptions.",
+        "Estimates and installments",
+        "Submitting an event request is free. Estimates are indicative; quotations reflect the agreed requirements. Practice checkout does not transfer money, and simulated receipts are not proof of payment. Any real money transfer must be verified independently.",
       ],
       [
         "Customer proposal pilot",
@@ -129,7 +129,7 @@ export function LegalPage({ kind }: { kind: LegalPageKind }) {
               </section>
             ))}
             <div className="v2-notice">
-              <p>{t("Early access · For evaluation with sample data.")}</p>
+              <p>{t("Evaluation deployment · No online money collection.")}</p>
             </div>
             <Link to="/contact" className="v2-button v2-button-primary">
               {t("Contact Utsav")} <ArrowRight size={17} aria-hidden="true" />

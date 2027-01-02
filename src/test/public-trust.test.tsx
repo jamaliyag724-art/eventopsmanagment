@@ -80,25 +80,17 @@ it("retries session failures and offers existing accounts a workspace", async ()
   );
   expect(screen.queryByLabelText("Password")).toBeNull();
 });
-it("keeps automatic suggestions in sync and preserves manually written enquiries", () => {
+it("uses event-oriented enquiry categories and preserves manually written enquiries", () => {
   history.replaceState(null, "", "/contact?plan=Team");
   render(<ContactPage />);
   const input = screen.getByLabelText(/Your message/) as HTMLTextAreaElement;
   const category = screen.getByLabelText("Enquiry type");
-  const change = (value: string) => fireEvent.change(category, { target: { value } });
-  change("Studio waitlist");
-  expect(input.value).toContain("Studio waitlist");
-  change("Other");
+  expect(category).toHaveValue("Event enquiry");
   expect(input.value).toBe("");
-  act(() => {
-    localStorage.setItem("utsav-language", "hi");
-    window.dispatchEvent(new Event("utsav-lang"));
-  });
-  change("Team waitlist");
-  expect(input.value).toContain("Team की प्रतीक्षा सूची");
   fireEvent.change(input, { target: { value: "We plan festivals." } });
-  change("Studio waitlist");
+  fireEvent.change(category, { target: { value: "Existing event support" } });
   expect(input.value).toBe("We plan festivals.");
+  expect(screen.queryByText(/waitlist/i)).toBeNull();
 });
 it("guards duplicate enquiries and focuses the confirmation", async () => {
   let completeSubmission!: () => void;
@@ -133,29 +125,10 @@ it("keeps completed work in Planning and out of Next up", () => {
   fireEvent.click(screen.getByRole("button", { name: "Planning" }));
   expect(screen.getByText("Finalize run of show")).toBeVisible();
 });
-it("uses named preview actions with focus and consistent sample data", () => {
-  const { container } = render(<PublicContentPage page="features" />);
-  const buttons = screen.getAllByRole("button", { name: /View preview/ });
-  expect(buttons).toHaveLength(4);
-  const section = container.querySelector("#workspace-screens")!;
-  Object.defineProperty(section, "scrollIntoView", { value: vi.fn() });
-  fireEvent.click(screen.getByRole("button", { name: /View preview.*Planning/ }));
-  expect(screen.getByRole("button", { name: "Planning" })).toHaveFocus();
-  const blocked = container.querySelector('[data-stage="Blocked"]')!;
-  for (const part of ["Ananya", "Confirm stage layout", "Waiting for venue approval"])
-    expect(blocked).toHaveTextContent(part);
-  fireEvent.click(screen.getByRole("button", { name: /View preview.*Vendors/ }));
-  const suppliers = screen.getByRole("table", { name: "Vendors" });
-  expect(suppliers).toHaveTextContent("Tara Rao");
-  expect(suppliers).toHaveTextContent("Preferred");
-  expect(suppliers.textContent?.match(/@example.com/g)).toHaveLength(4);
-  fireEvent.click(screen.getByRole("button", { name: "Finance" }));
-  expect(screen.getByText(/Recorded expenses/)).toHaveTextContent("₹2,52,000");
-  expect(
-    new Set(
-      [...container.querySelectorAll("tbody tr")].map((tr) => tr.firstElementChild?.textContent),
-    ).size,
-  ).toBe(4);
+it("keeps internal screen samples out of managed event marketing", () => {
+  render(<PublicContentPage page="features" />);
+  expect(screen.queryByRole("group", { name: "Workspace screens" })).toBeNull();
+  expect(screen.getByText("Follow arrangements")).toBeVisible();
 });
 it("keeps autoplay in preferences and persists the choice", () => {
   render(<PublicFooter />);

@@ -3,17 +3,19 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AuthPage } from "@/components/eventops/public-site";
 
 export const Route = createFileRoute("/signup")({
-  beforeLoad: async () => { if ((await accessOptions()).managedMode) throw redirect({ href: "/client?signup=1" }); },
+  beforeLoad: async () => {
+    if ((await accessOptions()).managedMode) throw redirect({ href: "/client?signup=1" });
+  },
   head: () => ({
     meta: [
       { name: "robots", content: "noindex, nofollow" },
-      { title: "Create a Workspace | Utsav" },
+      { title: "Create an Account | Utsav" },
       {
         name: "description",
-        content: "Start exploring a sample Utsav workspace for your event team.",
+        content: "Create an account to submit your event brief.",
       },
-      { property: "og:title", content: "Create a Workspace | Utsav" },
-      { property: "og:description", content: "Create a sample Utsav workspace experience." },
+      { property: "og:title", content: "Create an Account | Utsav" },
+      { property: "og:description", content: "Create an account to plan your event." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

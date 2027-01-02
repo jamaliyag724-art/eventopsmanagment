@@ -81,7 +81,7 @@ export function ManagedStaff({ userId }: { userId: string }) {
       ) : (
         <>
           <p className="text-sm">
-            <strong>{data.organization.name}</strong> ·{" "}
+            <strong>{data.enabled ? "Utsav operations" : data.organization.name}</strong> ·{" "}
             {data.enabled ? "Customer access restricted" : "Local development legacy mode"}
           </p>
           {data.enabled && !data.ownApproved && (

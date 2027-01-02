@@ -53,17 +53,37 @@ export function Pagination({
     </div>
   );
 }
-export function RequestDetails({ request: r, customerView = false }: { request: RequestRecord; customerView?: boolean }) {
+export function RequestDetails({
+  request: r,
+  customerView = false,
+  hideHeading = false,
+}: {
+  request: RequestRecord;
+  customerView?: boolean;
+  hideHeading?: boolean;
+}) {
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xl font-semibold">{r.title}</h3>
-        <Status value={customerView && r.event ? r.event.status : r.status} />
-      </div>
-      {customerView && r.proposals.some(p => p.status === "APPROVED") && <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/50 p-3">
-        <div><p className="text-sm text-muted-foreground">Your budget</p><p className="text-lg font-semibold">{formatMoney(r.budgetPaise)}</p></div>
-        <div><p className="text-sm text-muted-foreground">Approved quotation</p><p className="text-lg font-semibold">{formatMoney(r.proposals.find(p => p.status === "APPROVED")!.totalPaise)}</p></div>
-      </div>}
+      {!hideHeading && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xl font-semibold">{r.title}</h3>
+          <Status value={customerView && r.event ? r.event.status : r.status} />
+        </div>
+      )}
+      {customerView && r.proposals.some((p) => p.status === "APPROVED") && (
+        <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/50 p-3">
+          <div>
+            <p className="text-sm text-muted-foreground">Your budget</p>
+            <p className="text-lg font-semibold">{formatMoney(r.budgetPaise)}</p>
+          </div>
+          <div>
+            <p className="text-sm text-muted-foreground">Approved quotation</p>
+            <p className="text-lg font-semibold">
+              {formatMoney(r.proposals.find((p) => p.status === "APPROVED")!.totalPaise)}
+            </p>
+          </div>
+        </div>
+      )}
       <dl className="grid grid-cols-2 gap-3 text-sm">
         {[
           ["Event type", r.eventType],
@@ -73,7 +93,6 @@ export function RequestDetails({ request: r, customerView = false }: { request: 
           ["Guests", r.guestCount.toLocaleString("en-IN")],
           ["Target budget", formatMoney(r.budgetPaise)],
           ["Venue", r.venueName || "To be arranged"],
-          ["Agency", r.organization.name],
         ].map(([label, value]) => (
           <div key={label}>
             <dt className="text-muted-foreground">{label}</dt>
@@ -102,10 +121,11 @@ export function RequestDetails({ request: r, customerView = false }: { request: 
       )}
       {r.event && (
         <div className="rounded-lg border border-border p-3 text-sm">
-          <strong>{customerView ? "Event status: " : "Event workspace: "}</strong>
+          <strong>{customerView ? "Current event arrangements: " : "Linked event: "}</strong>
           {r.event.name} · <Status value={r.event.status} />
           <p className="mt-1 text-muted-foreground">
-            The agency is responsible for confirming and delivering services.
+            {formatDate(r.event.startAt)} IST · {r.event.city || r.city} ·{" "}
+            {r.event.venueName || "Venue to be arranged"}
           </p>
         </div>
       )}
@@ -123,7 +143,7 @@ export function QuoteDetails({
   return (
     <div className="space-y-3 rounded-lg border border-border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="font-semibold">Proposal v{p.version}</h4>
+        <h4 className="font-semibold">Quotation · version {p.version}</h4>
         <Status value={p.status} />
       </div>
       <dl className="divide-y divide-border text-sm">
@@ -135,7 +155,7 @@ export function QuoteDetails({
         ))}
       </dl>
       <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 font-semibold">
-        <span>Proposed total</span>
+        <span>Quotation total</span>
         <span>{formatMoney(p.totalPaise)}</span>
       </div>
       {p.totalPaise > r.budgetPaise && (
