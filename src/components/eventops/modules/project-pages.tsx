@@ -208,7 +208,7 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
                         <td className="p-2">{m.role}</td>
                         <td className="p-2">
                           {m.user.disabledAt ? "Suspended" : "Active"}
-                          {d.admin && m.user.id !== user.id && !m.role.includes("owner") && (
+                          {!user.managedMode && d.admin && m.user.id !== user.id && !m.role.includes("owner") && (
                             <select
                               disabled={busy}
                               aria-label={"Role for " + m.user.name}
@@ -235,7 +235,7 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
                               <option value="admin">Admin</option>
                             </select>
                           )}
-                          {d.admin && m.user.id !== user.id && !m.role.includes("owner") && (
+                          {!user.managedMode && d.admin && m.user.id !== user.id && !m.role.includes("owner") && (
                             <Button
                               size="sm"
                               variant="ghost"
@@ -264,7 +264,7 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
                 </table>
               </div>
             </div>
-            {d.admin && (
+            {!user.managedMode && d.admin && (
               <div className={panel + " space-y-4"}>
                 <h2 className="font-semibold">Invite a team member</h2>
                 <p className="text-xs text-muted-foreground">
@@ -354,7 +354,7 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
                 ))}
               </div>
             )}
-            <form
+            {!user.managedMode && <form
               className={panel + " space-y-3"}
               onSubmit={(e) => {
                 e.preventDefault();
@@ -376,7 +376,8 @@ export function SettingsWorkspace({ user }: { user: CurrentUserContext }) {
                 />
                 <Button disabled={busy}>Join</Button>
               </div>
-            </form>
+            </form>}
+            {user.managedMode && <p className={panel}>Team access is managed by a UTSAV platform administrator.</p>}
             <div className={panel + " space-y-4"}>
               <h2 className="font-semibold">Free early access</h2>
 <p className="text-sm">₹0 · No card or recurring charges. Use sample records for evaluation.</p>

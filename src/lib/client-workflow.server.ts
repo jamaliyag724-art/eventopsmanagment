@@ -1,3 +1,4 @@
+import { targetAgencySlug, managedModeEnabled, managedAgencySlug } from "./managed-access";
 import { recordClientActivity } from "./client-communication.server";
 import { clientServicesEnabled, seedClientServices } from "./client-services.server";
 import { getPrisma } from "@/lib/db";
@@ -142,7 +143,7 @@ export async function setIntake(agency: Agency, enabled: boolean) {
 export async function customerList(userId: string, page: number, agency: string) {
   requireClientWorkflow();
   const db = getPrisma();
-  const slug = agency || process.env["UTSAV_MANAGED_AGENCY_SLUG"]?.trim() || "";
+  const slug = targetAgencySlug(agency);
   const [target, items] = await Promise.all([
     slug
       ? db.organization.findFirst({
@@ -164,7 +165,9 @@ export async function submitRequest(userId: string, input: RequestInput) {
   return transaction(async (tx) => {
     const now = new Date();
     if (new Date(input.startAt) <= now) throw new Error("Event start must be in the future.");
-    const slug = input.agency || process.env["UTSAV_MANAGED_AGENCY_SLUG"]?.trim() || "";
+    const slug = targetAgencySlug(input.agency);
+    if (managedModeEnabled() && (!slug || (input.agency && input.agency !== managedAgencySlug())))
+      throw new Error("Submit requests through UTSAV.");
     const org = await tx.organization.findFirst({
       where: { slug, disabledAt: null, clientIntake: { enabled: true } },
       select: { id: true },

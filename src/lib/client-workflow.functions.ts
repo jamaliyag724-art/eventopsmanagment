@@ -1,3 +1,4 @@
+import { managedModeEnabled } from "./managed-access";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
@@ -28,6 +29,7 @@ async function agencyActor(admin = false) {
 }
 export const clientWorkflowOptions = createServerFn({ method: "GET" }).handler(() => ({
   enabled: workflow.clientWorkflowEnabled(),
+  managedMode: managedModeEnabled(),
   serviceTracking: tracking.clientServicesEnabled(),
   communication: communicationsEnabled(),
 }));

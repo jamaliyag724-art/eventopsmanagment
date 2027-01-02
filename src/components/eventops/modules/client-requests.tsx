@@ -1,3 +1,4 @@
+import { ClientPublications } from "../client-publications";
 import { ClientInbox, ClientConversation, communicationKey } from "../client-communication";
 import { AgencyDelivery } from "../client-service-plan";
 import { useState, type FormEvent } from "react";
@@ -250,6 +251,7 @@ export function ClientRequestsWorkspace({
             {feature.data.communication && (
               <ClientConversation key={"conversation-" + active.id} scope={scope} requestId={active.id} />
             )}
+            {feature.data.managedMode && active.status === "CONVERTED" && active.event && <ClientPublications key={"publications-"+active.id} agency requestId={active.id} organizationId={organizationId} userId={userId}/>}
             {active.proposals.map((p) => (
               <QuoteDetails key={p.id} request={active} proposal={p} />
             ))}

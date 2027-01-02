@@ -1,7 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { accessOptions } from "@/lib/access.functions";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AuthPage } from "@/components/eventops/public-site";
 
 export const Route = createFileRoute("/signup")({
+  beforeLoad: async () => { if ((await accessOptions()).managedMode) throw redirect({ href: "/client?signup=1" }); },
   head: () => ({
     meta: [
       { name: "robots", content: "noindex, nofollow" },

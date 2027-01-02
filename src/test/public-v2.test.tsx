@@ -53,7 +53,7 @@ describe("Public V2 experience", () => {
   it("does not present simulated plans as real paid subscriptions", () => {
     render(<PricingPage />);
     expect(screen.getByText("Available today")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Get started free" })).toHaveAttribute(
+    expect(screen.getAllByRole("link", { name: "Plan your event" })[0]).toHaveAttribute(
       "href",
       "/signup",
     );

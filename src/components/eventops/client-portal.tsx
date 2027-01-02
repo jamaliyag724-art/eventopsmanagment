@@ -1,3 +1,4 @@
+import { ClientPublications } from "./client-publications";
 import { ClientInbox, ClientConversation, communicationKey } from "./client-communication";
 import { CustomerDelivery } from "./client-service-plan";
 import { useState, type FormEvent } from "react";
@@ -37,12 +38,16 @@ export function ClientPortal({
   serviceTracking = false,
   communication = false,
   agency,
+  managedMode = false,
+  initialSignup = false,
 }: {
   user: CurrentUserContext | null;
   enabled: boolean;
   serviceTracking?: boolean;
   communication?: boolean;
   agency: string;
+  managedMode?: boolean;
+  initialSignup?: boolean;
 }) {
   const [error, setError] = useState<unknown>(null);
   return (
@@ -54,7 +59,7 @@ export function ClientPortal({
           </Link>
           <div className="flex flex-wrap items-center gap-3 text-sm">
             {user && <span className="font-medium">{user.name}</span>}
-            {user?.activeOrganizationId && (
+            {user?.activeOrganizationId && !managedMode && (
               <Link className="underline underline-offset-4" to="/app">
                 Agency workspace
               </Link>
@@ -85,11 +90,10 @@ export function ClientPortal({
         <header>
           <p className="text-sm font-semibold text-primary">UTSAV · CUSTOMER PORTAL</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">
-            Plan your event with an agency
+            {managedMode ? "Your UTSAV events" : "Plan your event with an agency"}
           </h1>
           <p className="mt-2 max-w-2xl text-base text-muted-foreground">
-            Share your date, location, budget and service requirements. Review the agency's proposal
-            and follow the event once it is accepted.
+            {managedMode ? "Submit your requirements, review the quotation and follow progress. UTSAV handles the arrangements." : "Share your date, location, budget and service requirements. Review the agency’s proposal and follow the event once it is accepted."}
           </p>
         </header>
         <ErrorNotice error={error} />
@@ -108,9 +112,10 @@ export function ClientPortal({
             agency={agency}
             serviceTracking={serviceTracking}
             communication={communication}
+            managedMode={managedMode}
           />
         ) : (
-          <CustomerAccess agency={agency} />
+          <CustomerAccess agency={agency} initialSignup={initialSignup} />
         )}
       </div>
       <footer className="mx-auto max-w-6xl px-5 pb-8 text-sm text-muted-foreground">
@@ -125,8 +130,8 @@ export function ClientPortal({
     </main>
   );
 }
-function CustomerAccess({ agency }: { agency: string }) {
-  const [signup, setSignup] = useState(false);
+function CustomerAccess({ agency, initialSignup = false }: { agency: string; initialSignup?: boolean }) {
+  const [signup, setSignup] = useState(initialSignup);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState<unknown>(null);
@@ -323,11 +328,13 @@ function CustomerRequests({
   agency,
   serviceTracking,
   communication,
+  managedMode = false,
 }: {
   user: CurrentUserContext;
   agency: string;
   serviceTracking: boolean;
   communication: boolean;
+  managedMode?: boolean;
 }) {
   const [page, setPage] = useState(0);
   const [show, setShow] = useState(false);
@@ -400,9 +407,9 @@ function CustomerRequests({
           </>
         ) : (
           <>
-            <h2 className="font-semibold">Request access from an agency</h2>
+            <h2 className="font-semibold">{managedMode ? "New event requests unavailable" : "Request access from an agency"}</h2>
             <p className="text-sm text-muted-foreground">
-              {agency
+              {managedMode ? "UTSAV is not accepting new requests at the moment. Contact support." : agency
                 ? "This agency is not accepting new requests."
                 : "Use the event-request link provided by your agency to start a new event."}{" "}
               You can still review existing requests below.
@@ -412,7 +419,7 @@ function CustomerRequests({
       </section>
       <ErrorNotice error={error} />
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">My event requests</h2>
+        <h2 className="text-xl font-semibold">{managedMode ? "My events" : "My event requests"}</h2>
         <Button variant="outline" size="sm" onClick={() => refresh()}>
           Refresh
         </Button>
@@ -422,12 +429,13 @@ function CustomerRequests({
           No event requests on this page.
         </p>
       )}
-      {data.items.map((r) => (
+      {data.items.map((r, i) => (
         <section key={r.id} className={panelClass + " space-y-4"}>
-          <RequestDetails request={r} />
+          <RequestDetails request={r} customerView={managedMode} />
           {communication && <ClientConversation scope={scope} requestId={r.id} />}
+          {managedMode && r.status === "CONVERTED" && r.event && <ClientPublications requestId={r.id} userId={user.id}/>}
           {serviceTracking && r.status === "CONVERTED" && r.event && (
-            <CustomerDelivery requestId={r.id} userId={user.id} />
+            <CustomerDelivery requestId={r.id} userId={user.id} initialOpen={managedMode && i === 0} />
           )}
 
           {r.proposals.map((p) => (

@@ -7,7 +7,7 @@ import { ClientPortal } from "@/components/eventops/client-portal";
 export const Route = createFileRoute("/client")({
   validateSearch: (search: Record<string, unknown>) => {
     const parsed = agencySlug.safeParse(search["agency"]);
-    return { agency: parsed.success ? parsed.data : "" };
+    return { agency: parsed.success ? parsed.data : "", ...(search["signup"] === "1" || search["signup"] === 1 || search["signup"] === true ? { signup: true } : {}) };
   },
   loaderDeps: ({ search }) => ({ agency: search.agency }),
   loader: async () => {
@@ -17,6 +17,7 @@ export const Route = createFileRoute("/client")({
       enabled: options.enabled,
       serviceTracking: options.serviceTracking,
       communication: options.communication,
+      managedMode: options.managedMode,
     };
   },
   head: () => ({
@@ -29,8 +30,8 @@ export const Route = createFileRoute("/client")({
   component: CustomerRoute,
 });
 function CustomerRoute() {
-  const { user, enabled, serviceTracking, communication } = Route.useLoaderData();
-  const { agency } = Route.useSearch();
+  const { user, enabled, serviceTracking, communication, managedMode } = Route.useLoaderData();
+  const { agency, signup } = Route.useSearch();
   return (
     <ClientPortal
       user={user}
@@ -38,6 +39,8 @@ function CustomerRoute() {
       serviceTracking={serviceTracking}
       communication={communication}
       agency={agency}
+      managedMode={managedMode}
+      initialSignup={!!signup}
     />
   );
 }

@@ -1,3 +1,4 @@
+import { managedModeEnabled, managedAgencySlug, canAccessManagedMembership } from "./managed-access";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { getAuth } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
@@ -23,10 +24,12 @@ export async function requireTenantContext(): Promise<TenantContext> {
   if (!organizationId) throw new Error("No active organization is selected.");
   const membership = await getPrisma().member.findUnique({
     where: { organizationId_userId: { organizationId, userId: user.id } },
-    select: { role: true, organization: { select: { disabledAt: true } } },
+    select: { role: true, ...(managedModeEnabled() ? { managedAccess: true } : {}), organization: { select: { disabledAt: true, ...(managedModeEnabled() ? { slug: true } : {}) } } },
   });
   if (!membership || membership.organization.disabledAt)
     throw new Error("You do not have access to this organization.");
+  if (managedModeEnabled() && !canAccessManagedMembership(membership, managedAgencySlug()))
+    throw new Error("UTSAV management staff approval required.");
   return { userId: user.id, organizationId, role: membership.role };
 }
 

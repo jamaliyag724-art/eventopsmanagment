@@ -71,7 +71,7 @@ it("retries session failures and offers existing accounts a workspace", async ()
   state.error = null;
   state.data = { user: { email: "team@example.com" } };
   rerender(<AuthPage signup />);
-  expect(screen.getByRole("link", { name: "Go to workspace" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Continue to account" })).toHaveAttribute(
     "href",
     "/login?continue=1",
   );
