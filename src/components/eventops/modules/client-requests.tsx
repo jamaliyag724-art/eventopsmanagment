@@ -1,3 +1,4 @@
+import { ClientInbox, ClientConversation, communicationKey } from "../client-communication";
 import { AgencyDelivery } from "../client-service-plan";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -52,6 +53,7 @@ export function ClientRequestsWorkspace({
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const qc = useQueryClient();
+  const scope = { side: "AGENCY" as const, userId, organizationId };
   const feature = useQuery({
     queryKey: ["client-workflow-enabled"],
     queryFn: () => clientWorkflowOptions(),
@@ -66,6 +68,8 @@ export function ClientRequestsWorkspace({
   });
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: workspaceQueryKeys.tenant(organizationId) });
+    if (feature.data?.communication)
+      await qc.invalidateQueries({ queryKey: communicationKey(scope) });
   };
   async function act(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -125,6 +129,9 @@ export function ClientRequestsWorkspace({
           Review requirements, send a quotation, and turn approved work into an event.
         </p>
       </header>
+      {feature.data.communication && (
+        <ClientInbox key={organizationId + ":" + userId} scope={scope} />
+      )}
       <section className={panelClass + " space-y-3"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -239,6 +246,9 @@ export function ClientRequestsWorkspace({
                 organizationId={organizationId}
                 userId={userId}
               />
+            )}
+            {feature.data.communication && (
+              <ClientConversation key={"conversation-" + active.id} scope={scope} requestId={active.id} />
             )}
             {active.proposals.map((p) => (
               <QuoteDetails key={p.id} request={active} proposal={p} />

@@ -85,6 +85,8 @@ model User {
   uploadedDocuments Document[]        @relation("DocumentUploader")
   auditLogs         AuditLog[]
   clientRequests    ClientRequest[]
+  clientActivities ClientActivity[] @relation("ClientActivityActor")
+  clientActivityReads ClientActivityRead[]
 
   @@map("user")
 }
@@ -692,6 +694,7 @@ model ClientRequest {
   event        Event?           @relation(fields: [eventId, organizationId], references: [id, organizationId], onDelete: Restrict)
   proposals    ClientProposal[]
   servicePlan  ClientService[]
+  activities   ClientActivity[]
 
   @@unique([id, organizationId])
   @@unique([eventId, organizationId])
@@ -760,4 +763,52 @@ model ClientService {
   @@index([organizationId, requestId])
   @@index([eventVendorId])
   @@map("client_service")
+}
+
+// Shared request conversation plus delivery of in-app alerts. The recipient
+// side determines who sees an unread alert, not who can see the conversation.
+enum ClientActivitySide {
+  CUSTOMER
+  AGENCY
+}
+enum ClientActivityKind {
+  MESSAGE
+  REQUEST_SUBMITTED
+  REQUEST_REVIEWED
+  REQUEST_DECLINED
+  PROPOSAL_SENT
+  PROPOSAL_APPROVED
+  REVISION_REQUESTED
+  EVENT_CREATED
+  SERVICE_PLAN_READY
+  SERVICE_UPDATED
+}
+model ClientActivity {
+  id             String             @id @default(cuid())
+  requestId      String
+  organizationId String
+  actorId        String?
+  recipient      ClientActivitySide
+  kind           ClientActivityKind
+  detail         String?
+  createdAt      DateTime           @default(now())
+  request        ClientRequest      @relation(fields: [requestId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  actor          User?              @relation("ClientActivityActor", fields: [actorId], references: [id], onDelete: SetNull)
+  reads          ClientActivityRead[]
+
+  @@index([organizationId, recipient, createdAt])
+  @@index([requestId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("client_activity")
+}
+model ClientActivityRead {
+  activityId String
+  userId     String
+  readAt     DateTime       @default(now())
+  activity   ClientActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([activityId, userId])
+  @@index([userId])
+  @@map("client_activity_read")
 }

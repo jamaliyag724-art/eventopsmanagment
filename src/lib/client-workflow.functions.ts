@@ -18,6 +18,7 @@ import {
 } from "./client-workflow";
 import * as workflow from "./client-workflow.server";
 import * as tracking from "./client-services.server";
+import { communicationsEnabled } from "./client-communication.server";
 import { servicePlanRequest, serviceUpdateSchema } from "./client-services";
 
 async function agencyActor(admin = false) {
@@ -28,6 +29,7 @@ async function agencyActor(admin = false) {
 export const clientWorkflowOptions = createServerFn({ method: "GET" }).handler(() => ({
   enabled: workflow.clientWorkflowEnabled(),
   serviceTracking: tracking.clientServicesEnabled(),
+  communication: communicationsEnabled(),
 }));
 export const listClientRequests = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => pageSchema.parse(input))

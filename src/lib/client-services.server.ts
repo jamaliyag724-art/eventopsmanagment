@@ -1,3 +1,5 @@
+import { recordClientActivity } from "./client-communication.server";
+import { workflowLabel } from "./client-workflow";
 import { getPrisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { SERVICE_OPTIONS } from "./client-workflow";
@@ -95,8 +97,16 @@ export async function seedClientServices(
     })),
     skipDuplicates: true,
   });
-  if (result.count > 0)
+  if (result.count > 0) {
     await audit(tx, agency, requestId, "client.services.initialized", { count: result.count });
+    await recordClientActivity(tx, {
+      requestId,
+      organizationId: agency.organizationId,
+      actorId: agency.userId,
+      recipient: "CUSTOMER",
+      kind: "SERVICE_PLAN_READY",
+    });
+  }
   return { count: result.count };
 }
 export async function initializeServicePlan(agency: Agency, requestId: string) {
@@ -168,7 +178,7 @@ export async function updateServicePlan(agency: Agency, input: ServiceUpdate) {
     requireEditable(row.event.status);
     const service = await tx.clientService.findFirst({
       where: { id: input.serviceId, requestId: row.id, organizationId: agency.organizationId },
-      select: { id: true, version: true, status: true },
+      select: { id: true, version: true, status: true, service: true },
     });
     if (!service) throw new Error("Service not found.");
     if (service.version !== input.version)
@@ -213,6 +223,14 @@ export async function updateServicePlan(agency: Agency, input: ServiceUpdate) {
       serviceId: service.id,
       previousStatus: service.status,
       status: input.status,
+    });
+    await recordClientActivity(tx, {
+      requestId: row.id,
+      organizationId: agency.organizationId,
+      actorId: agency.userId,
+      recipient: "CUSTOMER",
+      kind: "SERVICE_UPDATED",
+      detail: service.service + " · " + workflowLabel(input.status),
     });
     return { status: input.status };
   });

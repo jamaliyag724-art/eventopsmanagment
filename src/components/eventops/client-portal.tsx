@@ -1,3 +1,4 @@
+import { ClientInbox, ClientConversation, communicationKey } from "./client-communication";
 import { CustomerDelivery } from "./client-service-plan";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,11 +35,13 @@ export function ClientPortal({
   user,
   enabled,
   serviceTracking = false,
+  communication = false,
   agency,
 }: {
   user: CurrentUserContext | null;
   enabled: boolean;
   serviceTracking?: boolean;
+  communication?: boolean;
   agency: string;
 }) {
   const [error, setError] = useState<unknown>(null);
@@ -104,6 +107,7 @@ export function ClientPortal({
             user={user}
             agency={agency}
             serviceTracking={serviceTracking}
+            communication={communication}
           />
         ) : (
           <CustomerAccess agency={agency} />
@@ -318,16 +322,19 @@ function CustomerRequests({
   user,
   agency,
   serviceTracking,
+  communication,
 }: {
   user: CurrentUserContext;
   agency: string;
   serviceTracking: boolean;
+  communication: boolean;
 }) {
   const [page, setPage] = useState(0);
   const [show, setShow] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
+  const scope = { side: "CUSTOMER" as const, userId: user.id };
   const key = ["my-client-requests", user.id, agency, page];
   const query = useQuery({
     queryKey: key,
@@ -336,6 +343,7 @@ function CustomerRequests({
   });
   async function refresh() {
     await qc.invalidateQueries({ queryKey: ["my-client-requests", user.id] });
+    if (communication) await qc.invalidateQueries({ queryKey: communicationKey(scope) });
   }
   async function act(fn: () => Promise<unknown>) {
     if (busy) return;
@@ -363,6 +371,7 @@ function CustomerRequests({
   const data = query.data;
   return (
     <div className="space-y-5">
+      {communication && <ClientInbox scope={scope} />}
       <section className={panelClass + " space-y-3"}>
         {data.agency ? (
           <>
@@ -416,6 +425,7 @@ function CustomerRequests({
       {data.items.map((r) => (
         <section key={r.id} className={panelClass + " space-y-4"}>
           <RequestDetails request={r} />
+          {communication && <ClientConversation scope={scope} requestId={r.id} />}
           {serviceTracking && r.status === "CONVERTED" && r.event && (
             <CustomerDelivery requestId={r.id} userId={user.id} />
           )}
