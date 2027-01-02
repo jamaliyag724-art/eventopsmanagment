@@ -1,3 +1,4 @@
+import { lifecycleEnabled } from "./client-lifecycle.server";
 import { paymentOptions } from "./client-payments.server";
 import { managedModeEnabled } from "./managed-access";
 import { createServerFn } from "@tanstack/react-start";
@@ -35,6 +36,7 @@ export const clientWorkflowOptions = createServerFn({ method: "GET" }).handler((
   serviceTracking: tracking.clientServicesEnabled(),
   communication: communicationsEnabled(),
   payments: paymentOptions(),
+  lifecycle: lifecycleEnabled(),
 }));
 export const listClientRequests = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => agencyListSchema.parse(input))

@@ -46,7 +46,15 @@ function dateLabel(date: Date | string) {
     new Date(date),
   );
 }
-export function CustomerDelivery({ requestId, userId, initialOpen = false }: { requestId: string; userId: string; initialOpen?: boolean }) {
+export function CustomerDelivery({
+  requestId,
+  userId,
+  initialOpen = false,
+}: {
+  requestId: string;
+  userId: string;
+  initialOpen?: boolean;
+}) {
   const [open, setOpen] = useState(initialOpen);
   const query = useQuery({
     queryKey: ["customer-service-plan", userId, requestId],
@@ -77,9 +85,9 @@ export function CustomerDelivery({ requestId, userId, initialOpen = false }: { r
           {query.isError && <ErrorNotice error={query.error} />}
           {query.data && (
             <>
-              {query.data.eventStatus === "CANCELLED" && (
+              {["CANCELLED", "COMPLETED"].includes(query.data.eventStatus) && (
                 <p role="status" className="rounded bg-muted p-3 text-sm font-medium">
-                  The event is cancelled. Previous service updates are retained for reference.
+                  The event is closed. Previous service updates are retained for reference.
                 </p>
               )}
               {query.data.items.length ? (
@@ -173,9 +181,9 @@ export function AgencyDelivery({
       <ErrorNotice error={error} />
       {query.data && (
         <>
-          {query.data.eventStatus === "CANCELLED" && (
+          {["CANCELLED", "COMPLETED"].includes(query.data.eventStatus) && (
             <p role="status" className="rounded bg-muted p-3 text-sm">
-              Event cancelled. The service plan is read-only.
+              Event closed. The service plan is read-only.
             </p>
           )}
           {!query.data.items.length ? (
@@ -185,7 +193,7 @@ export function AgencyDelivery({
                 proposal defines the scope.
               </p>
               <Button
-                disabled={busy || query.data.eventStatus === "CANCELLED"}
+                disabled={busy || ["CANCELLED", "COMPLETED"].includes(query.data.eventStatus)}
                 onClick={async () => {
                   setBusy(true);
                   setError(null);
@@ -230,7 +238,7 @@ export function AgencyDelivery({
                   item={item}
                   requestId={requestId}
                   choices={query.data.engagements}
-                  locked={query.data.eventStatus === "CANCELLED"}
+                  locked={["CANCELLED", "COMPLETED"].includes(query.data.eventStatus)}
                   onSaved={async () => {
                     await query.refetch();
                   }}
