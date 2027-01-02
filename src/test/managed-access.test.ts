@@ -3,6 +3,7 @@ import {
   canAccessManagedMembership,
   isOrganizationEndpoint,
   targetAgencySlug,
+  managedModeEnabled,
   staffChangeSchema,
 } from "@/lib/managed-access";
 import { publicationSchema } from "@/lib/client-publications";
@@ -43,6 +44,22 @@ describe("managed mode policy", () => {
     expect(targetAgencySlug("other")).toBe("");
     vi.stubEnv("UTSAV_MANAGED_MODE", "false");
     expect(targetAgencySlug("other")).toBe("other");
+  });
+  it("fails closed in production even with a false, missing or invalid legacy rollout flag", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("UTSAV_MANAGED_AGENCY_SLUG", "");
+    for (const flag of ["false", "", "invalid"]) {
+      vi.stubEnv("UTSAV_MANAGED_MODE", flag);
+      expect(managedModeEnabled()).toBe(true);
+      expect(targetAgencySlug("other")).toBe("");
+    }
+  });
+  it("enforces managed access when an agency is configured even with the old false flag", () => {
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("UTSAV_MANAGED_MODE", "false");
+    vi.stubEnv("UTSAV_MANAGED_AGENCY_SLUG", "utsav-staff");
+    expect(managedModeEnabled()).toBe(true);
+    expect(targetAgencySlug("other")).toBe("utsav-staff");
   });
   it("rejects role escalation and tenant overrides and validates reports", () => {
     expect(

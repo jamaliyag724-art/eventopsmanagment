@@ -33,17 +33,28 @@ export async function activateManagedWorkspace() {
 }
 
 export async function readManagedStaff(data: z.infer<typeof staffSearchSchema>) {
-  await requirePlatformAdmin();
+  const admin = await requirePlatformAdmin();
   const slug = managedAgencySlug();
-  if (!slug)
-    return { organization: null, users: [], hasNext: false, enabled: managedModeEnabled() };
+  const unavailable = {
+    organization: null,
+    users: [],
+    hasNext: false,
+    enabled: managedModeEnabled(),
+    ownApproved: false,
+  };
+  if (!slug) return unavailable;
   const db = getPrisma();
   const organization = await db.organization.findFirst({
     where: { slug, disabledAt: null },
     select: { id: true, name: true, slug: true },
   });
-  if (!organization)
-    return { organization: null, users: [], hasNext: false, enabled: managedModeEnabled() };
+  if (!organization) return unavailable;
+  // Independent of filters/pagination: the administrator's own authorization
+  // must not disappear when searching for a different account.
+  const ownMember = await db.member.findUnique({
+    where: { organizationId_userId: { organizationId: organization.id, userId: admin.id } },
+    select: { managedAccess: true },
+  });
   const rows = await db.user.findMany({
     where: data.search
       ? {
@@ -71,6 +82,7 @@ export async function readManagedStaff(data: z.infer<typeof staffSearchSchema>) 
   return {
     organization,
     enabled: managedModeEnabled(),
+    ownApproved: ownMember?.managedAccess === true,
     hasNext: rows.length > 20,
     users: rows.slice(0, 20).map(({ memberships, ...u }) => ({
       ...u,

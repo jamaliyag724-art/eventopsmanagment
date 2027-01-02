@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   Building2,
+  BriefcaseBusiness,
   ChartNoAxesCombined,
   CreditCard,
   Database,
@@ -27,11 +28,13 @@ import { Input } from "@/components/ui/input";
 import { RealAdmin, type AdminSection } from "./real-admin";
 import { cn } from "@/lib/utils";
 
-const groups: { label: string; items: { section: AdminSection; icon: LucideIcon }[] }[] = [
+type DashboardSection = AdminSection | "Event management";
+const groups: { label: string; items: { section: DashboardSection; icon: LucideIcon }[] }[] = [
   {
     label: "Platform",
     items: [
       { section: "Overview", icon: LayoutDashboard },
+      { section: "Event management", icon: BriefcaseBusiness },
       { section: "Users", icon: Users },
       { section: "Organizations", icon: Building2 },
       { section: "All records", icon: Files },
@@ -49,7 +52,7 @@ const groups: { label: string; items: { section: AdminSection; icon: LucideIcon 
   },
   { label: "System", items: [{ section: "Activity", icon: Activity }] },
 ];
-const searchable: AdminSection[] = [
+const searchable: DashboardSection[] = [
   "Users",
   "Organizations",
   "All records",
@@ -60,11 +63,11 @@ const searchable: AdminSection[] = [
 ];
 export function AdminDashboard({ user }: { user: CurrentUserContext }) {
   const cache = useQueryClient();
-  const [section, setSection] = useState<AdminSection>("Overview");
+  const [section, setSection] = useState<DashboardSection>("Overview");
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const leaving = useRef(false);
-  function navigate(next: AdminSection) {
+  function navigate(next: DashboardSection) {
     setSection(next);
     setSearch("");
   }
@@ -178,7 +181,7 @@ export function AdminDashboard({ user }: { user: CurrentUserContext }) {
                 aria-label="Administration section"
                 className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                 value={section}
-                onChange={(e) => navigate(e.target.value as AdminSection)}
+                onChange={(e) => navigate(e.target.value as DashboardSection)}
               >
                 {groups
                   .flatMap((group) => group.items)
@@ -206,15 +209,20 @@ export function AdminDashboard({ user }: { user: CurrentUserContext }) {
           {section === "Overview" && (
             <nav className="i-actions" aria-label="Admin shortcuts">
               <strong>Quick access</strong>
-              {(["Enquiries", "Documents", "Traffic", "Activity"] as const).map((item) => (
-                <button key={item} onClick={() => navigate(item)}>
-                  {item} ↗
-                </button>
-              ))}
+              {(["Event management", "Enquiries", "Documents", "Traffic", "Activity"] as const).map(
+                (item) => (
+                  <button key={item} onClick={() => navigate(item)}>
+                    {item} ↗
+                  </button>
+                ),
+              )}
             </nav>
           )}
-          {section === "Overview" && <ManagedStaff userId={user.id} />}
-          <RealAdmin search={search} userId={user.id} section={section} navigate={navigate} />
+          {section === "Event management" ? (
+            <ManagedStaff userId={user.id} />
+          ) : (
+            <RealAdmin search={search} userId={user.id} section={section} navigate={navigate} />
+          )}
         </main>
       </div>
     </div>

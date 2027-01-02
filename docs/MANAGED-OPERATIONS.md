@@ -1,7 +1,7 @@
 # V6.3 — UTSAV managed event operations
 
 One operational organization is selected by the server-side UTSAV_MANAGED_AGENCY_SLUG.
-With UTSAV_MANAGED_MODE=true, public signup goes to the customer portal. Only members
+Production and any deployment with a configured managed agency always enforce managed mode, even when the previous UTSAV_MANAGED_MODE flag is false or absent. Public signup goes to the customer portal. Only members
 explicitly approved by a platform administrator for that organization can access /app
 or any tenant server function. Legacy memberships alone are not authorization.
 All Better Auth organization endpoints are disabled in managed mode (including create,
@@ -14,11 +14,14 @@ Old organizations, memberships, and data remain in the database.
 
 1. Apply the additive Prisma migration before deploying this version.
 2. Configure UTSAV_MANAGED_AGENCY_SLUG to the existing intake-enabled UTSAV slug.
-   Do not create or move an organization. Keep UTSAV_MANAGED_MODE=false initially.
-3. Deploy, sign in to /admin and open Event Management Console. Approve the actual
-   UTSAV team account(s) only, including the administrator if also acting as an
-   event operator. Admin or manager is required to manage client requests.
-4. Enable UTSAV_MANAGED_MODE=true; retain the V6, V6.1, and V6.2 flags. Redeploy.
+   Do not create or move an organization. A missing slug fails closed; customers
+   cannot create a workspace and operators cannot enter until configured.
+3. Deploy, sign in to /admin and select Event management in the sidebar. Use
+   Approve my management access if the platform administrator is also acting as
+   an event operator, then Manage client requests. Approve genuine UTSAV team
+   accounts only. Admin or manager is required to manage client requests.
+4. Retain the V6, V6.1, and V6.2 flags. There is no production legacy access
+   override; UTSAV_MANAGED_MODE=false cannot reenable customer workspaces.
 5. Test distinct customer and staff accounts; direct org API calls and /app access
    must fail for an unapproved customer even with a legacy owner membership.
    Verify the existing client request, chat, service progress and publication.
