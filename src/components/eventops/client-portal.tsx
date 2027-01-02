@@ -696,6 +696,27 @@ function CustomerEventDetail({
               Review quotation <ArrowRight size={16} />
             </Button>
           )}
+          {converted &&
+            managedMode &&
+            (r.event?.status === "COMPLETED" || r.event?.status === "CANCELLED") && (
+              <div className="rounded-lg border bg-muted/40 p-4 space-y-2">
+                <h3 className="font-semibold">
+                  {r.event.status === "COMPLETED"
+                    ? "Your event is complete"
+                    : "Your event has been cancelled"}
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  Review your shared event records and contact UTSAV with any follow-up questions.
+                  Delivery status does not settle installments.
+                </p>
+                <Button variant="outline" onClick={() => select("updates")}>
+                  {r.event.status === "COMPLETED"
+                    ? "View handover & reports"
+                    : "View shared updates"}{" "}
+                  <ArrowRight size={16} />
+                </Button>
+              </div>
+            )}
           {converted && serviceTracking && (
             <Button variant="outline" onClick={() => select("arrangements")}>
               View arrangements <ArrowRight size={16} />

@@ -30,7 +30,16 @@ export function JourneyProgress({
   staff?: boolean;
 }) {
   const j = journey(request, staff);
-  const steps = ["Brief", "Review", "Quotation", "Accepted", "Arrangements", "Completed"];
+  const steps = [
+    "Brief",
+    "Review",
+    "Quotation",
+    "Accepted",
+    "Arrangements",
+    "Confirmed",
+    "In progress",
+    "Completed",
+  ];
   return (
     <div className="rounded-xl border bg-card p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -39,7 +48,7 @@ export function JourneyProgress({
       </div>
       <p className="text-sm leading-relaxed text-muted-foreground">{j.next}</p>
       {j.step >= 0 && (
-        <ol aria-label="Event journey" className="grid grid-cols-3 gap-y-3 gap-x-2 sm:grid-cols-6">
+        <ol aria-label="Event journey" className="grid grid-cols-2 gap-y-3 gap-x-3 sm:grid-cols-4 xl:grid-cols-8">
           {steps.map((label, i) => (
             <li
               key={label}
@@ -67,7 +76,7 @@ export function JourneyProgress({
                   i + 1
                 )}
               </span>
-              <span>{label}</span>
+              <span className="min-w-0 break-words">{label}</span>
             </li>
           ))}
         </ol>
@@ -127,7 +136,7 @@ export function EventSummaryCard({
   );
 }
 export type DetailSection =
-  "brief" | "quotation" | "arrangements" | "installments" | "messages" | "updates";
+  "brief" | "quotation" | "arrangements" | "delivery" | "installments" | "messages" | "updates";
 export function DetailNav({
   sections,
   active,

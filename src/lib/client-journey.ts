@@ -40,8 +40,8 @@ export function journey(r: JourneyRequest, staff = false) {
   if (r.event?.status === "COMPLETED")
     return {
       label: "Event completed",
-      step: 5,
-      next: "Review the event records and shared updates.",
+      step: 7,
+      next: "View your handover report in Shared updates and contact UTSAV with any follow-up questions.",
       closed: true,
     };
   if (status === "CONVERTED")
@@ -52,9 +52,9 @@ export function journey(r: JourneyRequest, staff = false) {
           : r.event?.status === "IN_PROGRESS"
             ? "Event in progress"
             : "Arrangements underway",
-      step: 4,
+      step: r.event?.status === "CONFIRMED" ? 5 : r.event?.status === "IN_PROGRESS" ? 6 : 4,
       next: staff
-        ? "Coordinate services and publish customer-facing updates. Review the installment schedule separately."
+        ? "Use Event delivery to review readiness, advance the event and publish customer-facing updates."
         : "Utsav is coordinating your arrangements. Follow service updates and your installment schedule.",
       closed: false,
     };

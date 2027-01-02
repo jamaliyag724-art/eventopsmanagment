@@ -1,3 +1,4 @@
+import { AgencyLifecycle } from "../client-lifecycle";
 import { EventPayments } from "../client-payments";
 import { ClientPublications } from "../client-publications";
 import { ClientInbox, ClientConversation, communicationKey } from "../client-communication";
@@ -165,7 +166,9 @@ export function ClientRequestsWorkspace({
     setSection(
       r.status === "PROPOSAL_SENT" || r.status === "REVISION_REQUESTED" || r.status === "IN_REVIEW"
         ? "quotation"
-        : "brief",
+        : r.status === "CONVERTED" && feature.data?.lifecycle
+          ? "delivery"
+          : "brief",
     );
     setError(null);
   }
@@ -240,6 +243,7 @@ export function ClientRequestsWorkspace({
       <ErrorNotice error={error} />
       {active ? (
         <AgencyEventDetail
+          refresh={refresh}
           key={active.id}
           request={active}
           customer={active.customer}
@@ -377,6 +381,7 @@ function AgencyEventDetail({
   busy,
   act,
   back,
+  refresh,
 }: {
   request: RequestRecord;
   customer: { name: string; email: string; emailVerified: boolean };
@@ -389,11 +394,13 @@ function AgencyEventDetail({
   busy: boolean;
   act: (fn: () => Promise<unknown>) => Promise<void>;
   back: () => void;
+  refresh: () => Promise<void>;
 }) {
   const converted = r.status === "CONVERTED" && !!r.event;
   const sections: { id: DetailSection; label: string }[] = [{ id: "brief", label: "Event brief" }];
   if (r.status !== "SUBMITTED" && (r.proposals.length || canQuote(r.status)))
     sections.push({ id: "quotation", label: "Quotation" });
+  if (converted && feature.lifecycle) sections.push({ id: "delivery", label: "Event delivery" });
   if (converted && feature.serviceTracking)
     sections.push({ id: "arrangements", label: "Arrangements" });
   if (converted && feature.managedMode && (feature.payments?.demo || feature.payments?.manual))
@@ -462,6 +469,16 @@ function AgencyEventDetail({
             act={act}
           />
         </DetailPane>
+      )}
+      {current === "delivery" && (
+        <AgencyLifecycle
+          key={r.id}
+          requestId={r.id}
+          organizationId={organizationId}
+          userId={userId}
+          refresh={refresh}
+          select={select}
+        />
       )}
       {current === "arrangements" && (
         <AgencyDelivery requestId={r.id} organizationId={organizationId} userId={userId} />

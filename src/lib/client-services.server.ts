@@ -59,6 +59,8 @@ async function scoped(tx: Tx, agency: Agency, requestId: string) {
 }
 function requireEditable(status: string) {
   if (status === "CANCELLED") throw new Error("This event is cancelled.");
+  if (status === "COMPLETED")
+    throw new Error("This event is completed. The service plan is read-only.");
 }
 async function audit(
   tx: Tx,

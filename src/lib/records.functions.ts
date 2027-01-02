@@ -1,3 +1,4 @@
+import { guardLinkedEventEdit } from "./client-lifecycle.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getPrisma } from "@/lib/db";
@@ -651,9 +652,23 @@ export const saveRecord = createServerFn({ method: "POST" })
               throw new Error("End must be on or after start.");
             if (values.status === "CANCELLED" && id) requireOrganizationRole(tenant, ADMIN_ROLES);
             if (id) {
+              const linked = await guardLinkedEventEdit(tx, organizationId, id, values.status);
+              // Generic event forms edit calendar dates only. Preserve the exact IST
+              // time on customer events; rescheduling an approved brief is a separate workflow.
+              if (
+                linked &&
+                (display(linked.startAt) !== display(values.startAt) ||
+                  display(linked.endAt) !== display(values.endAt))
+              )
+                throw new Error(
+                  "Customer event dates cannot be changed here. Review the agreed event brief.",
+                );
               const result = await tx.event.updateMany({
                 where: { id, organizationId },
-                data: { ...values },
+                data: {
+                  ...values,
+                  ...(linked ? { startAt: linked.startAt, endAt: linked.endAt } : {}),
+                },
               });
               if (result.count !== 1) throw new Error("Record not found.");
               resultId = id;
@@ -1171,77 +1186,89 @@ export const removeRecord = createServerFn({ method: "POST" })
     const tenant = await requireTenantContext();
     requireOrganizationRole(tenant, ADMIN_ROLES);
     const { organizationId, userId } = tenant;
-    return getPrisma().$transaction(async (tx) => {
-      let count: number;
-      switch (data.resource) {
-        case "events":
-          count = (
-            await tx.event.updateMany({
-              where: { id: data.id, organizationId },
-              data: { status: "CANCELLED" },
-            })
-          ).count;
-          break;
-        case "vendors":
-          count = (await tx.vendor.deleteMany({ where: { id: data.id, organizationId } })).count;
-          break;
-        case "engagements":
-          count = (await tx.eventVendor.deleteMany({ where: { id: data.id, organizationId } }))
-            .count;
-          break;
-        case "workshops":
-          count = (await tx.workshop.deleteMany({ where: { id: data.id, organizationId } })).count;
-          break;
-        case "registrations":
-          count = (
-            await tx.workshopRegistration.deleteMany({ where: { id: data.id, organizationId } })
-          ).count;
-          break;
-        case "expenses":
-          count = (
-            await tx.expense.deleteMany({ where: { id: data.id, organizationId, status: "DRAFT" } })
-          ).count;
-          break;
-        case "workforce":
-          count = (await tx.workforceMember.deleteMany({ where: { id: data.id, organizationId } }))
-            .count;
-          break;
-        case "shifts":
-          count = (await tx.shiftAssignment.deleteMany({ where: { id: data.id, organizationId } }))
-            .count;
-          break;
-        case "sponsors":
-          count = (await tx.sponsor.deleteMany({ where: { id: data.id, organizationId } })).count;
-          break;
-        case "sponsorships":
-          count = (await tx.sponsorship.deleteMany({ where: { id: data.id, organizationId } }))
-            .count;
-          break;
-        case "venues":
-          count = (await tx.venue.deleteMany({ where: { id: data.id, organizationId } })).count;
-          break;
-        case "resources":
-          count = (await tx.resource.deleteMany({ where: { id: data.id, organizationId } })).count;
-          break;
-        case "bookings":
-          count = (await tx.resourceBooking.deleteMany({ where: { id: data.id, organizationId } }))
-            .count;
-          break;
-        case "incidents":
-          count = (await tx.incident.deleteMany({ where: { id: data.id, organizationId } })).count;
-          break;
-      }
-      if (count !== 1)
-        throw new Error("Record not found or cannot be removed in its current state.");
-      await tx.auditLog.create({
-        data: {
-          organizationId,
-          actorId: userId,
-          action: data.resource === "events" ? "event.cancelled" : "record.deleted",
-          entityType: data.resource,
-          entityId: data.id,
-        },
-      });
-      return { success: true };
-    });
+    return getPrisma().$transaction(
+      async (tx) => {
+        let count: number;
+        switch (data.resource) {
+          case "events":
+            await guardLinkedEventEdit(tx, organizationId, data.id);
+            count = (
+              await tx.event.updateMany({
+                where: { id: data.id, organizationId },
+                data: { status: "CANCELLED" },
+              })
+            ).count;
+            break;
+          case "vendors":
+            count = (await tx.vendor.deleteMany({ where: { id: data.id, organizationId } })).count;
+            break;
+          case "engagements":
+            count = (await tx.eventVendor.deleteMany({ where: { id: data.id, organizationId } }))
+              .count;
+            break;
+          case "workshops":
+            count = (await tx.workshop.deleteMany({ where: { id: data.id, organizationId } }))
+              .count;
+            break;
+          case "registrations":
+            count = (
+              await tx.workshopRegistration.deleteMany({ where: { id: data.id, organizationId } })
+            ).count;
+            break;
+          case "expenses":
+            count = (
+              await tx.expense.deleteMany({
+                where: { id: data.id, organizationId, status: "DRAFT" },
+              })
+            ).count;
+            break;
+          case "workforce":
+            count = (
+              await tx.workforceMember.deleteMany({ where: { id: data.id, organizationId } })
+            ).count;
+            break;
+          case "shifts":
+            count = (
+              await tx.shiftAssignment.deleteMany({ where: { id: data.id, organizationId } })
+            ).count;
+            break;
+          case "sponsors":
+            count = (await tx.sponsor.deleteMany({ where: { id: data.id, organizationId } })).count;
+            break;
+          case "sponsorships":
+            count = (await tx.sponsorship.deleteMany({ where: { id: data.id, organizationId } }))
+              .count;
+            break;
+          case "venues":
+            count = (await tx.venue.deleteMany({ where: { id: data.id, organizationId } })).count;
+            break;
+          case "resources":
+            count = (await tx.resource.deleteMany({ where: { id: data.id, organizationId } }))
+              .count;
+            break;
+          case "bookings":
+            count = (
+              await tx.resourceBooking.deleteMany({ where: { id: data.id, organizationId } })
+            ).count;
+            break;
+          case "incidents":
+            count = (await tx.incident.deleteMany({ where: { id: data.id, organizationId } }))
+              .count;
+            break;
+        }
+        if (count !== 1)
+          throw new Error("Record not found or cannot be removed in its current state.");
+        await tx.auditLog.create({
+          data: {
+            organizationId,
+            actorId: userId,
+            action: data.resource === "events" ? "event.cancelled" : "record.deleted",
+            entityType: data.resource,
+            entityId: data.id,
+          },
+        });
+        return { success: true };
+      },
+      { isolationLevel: "Serializable" },
+    );
   });

@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/client-workflow";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ export function ClientPublications({
     queryFn: () => (agency ? agencyPublications : customerPublications)({ data: { requestId } }),
     enabled: open,
     retry: false,
+    refetchOnMount: "always",
   });
   async function run(fn: () => Promise<unknown>) {
     if (busy) return;
@@ -66,6 +68,22 @@ export function ClientPublications({
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
   }
+  function downloadText(item: {
+    id: string;
+    title: string;
+    body: string | null;
+    createdAt: string | Date;
+  }) {
+    const text = item.title + "\n" + formatDate(item.createdAt) + " IST\n\n" + (item.body ?? "");
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "UTSAV-report-" + item.id + ".txt";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   return (
     <section className="rounded-lg border bg-card p-4 space-y-3">
       <div className="flex flex-wrap justify-between gap-3">
@@ -89,8 +107,14 @@ export function ClientPublications({
           {q.data?.items.map((item) => (
             <article key={item.id} className="rounded-lg border p-3 space-y-2">
               <h4 className="font-semibold break-words">{item.title}</h4>
+              <p className="text-xs text-muted-foreground">{formatDate(item.createdAt)} IST</p>
               {item.body && <p className="text-sm whitespace-pre-wrap break-words">{item.body}</p>}
               {item.document && <p className="text-sm break-all">{item.document.fileName}</p>}
+              {item.body && (
+                <Button variant="outline" size="sm" onClick={() => downloadText(item)}>
+                  Save report
+                </Button>
+              )}
               {agency ? (
                 <Button
                   variant="outline"
